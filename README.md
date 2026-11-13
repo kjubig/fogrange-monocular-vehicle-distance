@@ -88,8 +88,14 @@ archives (41 GB in total), half from the usual train list and half from the val 
 .venv/bin/python scripts/check_kitti.py
 ```
 
+```bash
+.venv/bin/python scripts/evaluate_kitti.py train 20
+```
+
 The first script takes about 15 minutes for 200 frames (0.6 GB). The second one checks that every frame can be read
-and that lidar and labels agree, and saves a picture of five random frames to `results/kitti/check.png`.
+and that lidar and labels agree, and saves a picture of five random frames to `results/kitti/check.png`. The third one
+runs the three methods on the first 20 frames of the train list, pairs YOLO boxes with labels and prints the error of
+each method for 0–20 m, 20–40 m and over 40 m. The methods are tuned on `train`; `val` is kept for the final numbers.
 
 ## Course materials
 

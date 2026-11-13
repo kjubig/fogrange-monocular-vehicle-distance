@@ -30,8 +30,8 @@ def load(frame):
         f = line.split()  # type, truncated, occluded, alpha, box 2D (4), h w l, x y z, rotation_y
         if f[0] in ("Car", "Van", "Truck"):
             width, length, z, yaw = float(f[9]), float(f[10]), float(f[13]), float(f[14])
-            labels.append(dict(box=np.array(f[4:8], dtype=float), distance=nearest_face(z, length, width, yaw),
-                               fully_visible=float(f[1]) == 0 and int(f[2]) == 0))
+            labels.append(dict(type=f[0], box=np.array(f[4:8], dtype=float), distance=nearest_face(z, length, width, yaw),
+                               truncated=float(f[1]), occluded=int(f[2])))  # occluded: 0 fully visible, 1 partly, 2 largely
     points = read_lidar(folder / "velodyne" / f"{frame}.bin", 4, lidar_to_camera)  # Fails if the file is cut short.
     return dict(image=read_rgb(folder / "image_2" / f"{frame}.png"), P=P, points=points, labels=labels)
 
@@ -49,7 +49,7 @@ def main():
             continue
         for label in sample["labels"]:
             lidar, count = m3_lidar(label["box"], sample["points"], sample["P"])
-            if label["fully_visible"] and count >= 10:
+            if label["truncated"] == 0 and label["occluded"] == 0 and count >= 10:
                 differences.append((lidar - label["distance"], frame))
     print(f"{len(frames)} frames, {len(broken)} could not be read")
     for frame, error in broken:
