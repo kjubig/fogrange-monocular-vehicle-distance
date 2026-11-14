@@ -25,8 +25,11 @@ from ultralytics import YOLO
 DATA = Path("data/one_frame")
 OUT = Path("results/one_frame")
 DEPTH_MODEL = "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf"
-CLASS_HEIGHT = {"car": 1.52, "truck": 2.6, "bus": 3.2}  # Metres. Car and truck: means of KITTI training labels.
+# Typical heights in metres. KITTI train labels: cars 1.53 on average, vans 2.2, trucks 3.4; YOLO calls
+# both vans and trucks "truck", hence a value in between.
+CLASS_HEIGHT = {"car": 1.52, "truck": 2.6, "bus": 3.2}
 CENTRE = 0.4  # M2 and M3 use the central 40% of the box: less road, background and neighbouring cars.
+MAX_RANGE = 80.0  # Metres. The depth network's limit; M1 road is cut off at the same distance.
 DEVICE = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
 
 
@@ -110,9 +113,13 @@ def load_shift(folder):
 
 
 def m1_road(box, P, camera_height):
-    """The bottom edge of the box touches a flat road; the horizon is the image row of the optical axis."""
+    """The bottom edge of the box touches a flat road; the horizon is the image row of the optical axis.
+
+    Close to the horizon one pixel is worth many metres and the formula explodes, so the answer is cut
+    off at MAX_RANGE.
+    """
     f, y_horizon = P[1, 1], P[1, 2]
-    return f * camera_height / (box[3] - y_horizon) if box[3] > y_horizon else np.nan
+    return min(f * camera_height / (box[3] - y_horizon), MAX_RANGE) if box[3] > y_horizon else np.nan
 
 
 def m1_height(box, P, cls):

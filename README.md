@@ -54,6 +54,27 @@ and for SHIFT the simulator's depth map at the bottom. Near is red, 80 m and bey
 | Seeing Through Fog | ![STF clear](results/one_frame/stf.png) | ![STF snow](results/one_frame/stf_snow.png) |
 | SHIFT | ![SHIFT clear](results/one_frame/shift.png) | ![SHIFT fog](results/one_frame/shift_fog.png) |
 
+## KITTI: error on 100 validation frames
+
+Good weather only. The settings of the methods were chosen on 100 frames of the train list; these 100 frames of the
+val list were used only once, for the numbers below. AbsRel is the mean of |estimate − truth| / truth.
+
+| Distance | Vehicles | Found by YOLO | M1 road | M1 height | M2 network | M3 lidar |
+|---|---|---|---|---|---|---|
+| 0–20 m | 121 | 92% | 10.3% | 11.7% | 10.8% | 3.6% |
+| 20–40 m | 143 | 89% | 21.5% | 8.3% | 12.0% | 3.6% |
+| over 40 m | 80 | 85% | 19.6% | 7.6% | 11.6% | 2.3% |
+| all | 344 | 89% | 17.0% | 9.4% | 11.5% | 3.3% |
+
+- Lidar is the most accurate at every distance. The 3D labels were made with the same lidar, so this is expected.
+- The box height (M1 height) is steady at 8–12%. The road plane (M1 road) is as good up close and twice as bad beyond
+  20 m, where one pixel is worth metres and the road is not flat.
+- The depth network, not yet fine-tuned, is at 11–12% everywhere.
+- Vehicles more than 30% outside the image are left out: their nearest face is not in the picture.
+- Speed on a laptop (Apple M-series GPU): M1 19 frames per second, M2 3, M3 18, including YOLO.
+
+A sample this small is a first look, not a benchmark result. More frames will be added when the numbers need it.
+
 ## Run
 
 ```bash
@@ -77,8 +98,8 @@ and `distances.csv`. The YOLO26m weights (44 MB) and Depth Anything V2 Metric Sm
 
 ### More KITTI frames
 
-The next step is an evaluation on many KITTI frames. Only the frames that are needed are read out of the official
-archives (41 GB in total), half from the usual train list and half from the val list:
+The KITTI table above needs more frames. Only the frames that are needed are read out of the official archives
+(41 GB in total), half from the usual train list and half from the val list:
 
 ```bash
 .venv/bin/python scripts/fetch_kitti.py 200
@@ -89,13 +110,14 @@ archives (41 GB in total), half from the usual train list and half from the val 
 ```
 
 ```bash
-.venv/bin/python scripts/evaluate_kitti.py train 20
+.venv/bin/python scripts/evaluate_kitti.py val 100
 ```
 
 The first script takes about 15 minutes for 200 frames (0.6 GB). The second one checks that every frame can be read
 and that lidar and labels agree, and saves a picture of five random frames to `results/kitti/check.png`. The third one
-runs the three methods on the first 20 frames of the train list, pairs YOLO boxes with labels and prints the error of
-each method for 0–20 m, 20–40 m and over 40 m. The methods are tuned on `train`; `val` is kept for the final numbers.
+runs the three methods on 100 frames of the val list (under a minute), pairs YOLO boxes with labels and prints the
+error of each method for 0–20 m, 20–40 m and over 40 m. The methods are tuned on `train`; `val` is kept for the final
+numbers.
 
 ## Course materials
 

@@ -18,7 +18,7 @@ Poprawa jest hipotezą do sprawdzenia. Wynik negatywny też jest wynikiem.
 | Termin | Prace | Stan |
 | --- | --- | --- |
 | Prezentacja 1 (slajdy z 4 listopada 2026) | Przegląd literatury, prezentacja założeń, pierwsze uruchomienie metod. | Zrobione. Metody działają na pojedynczych klatkach. Ocena na wielu klatkach KITTI przechodzi do następnego etapu. |
-| Do 9 grudnia 2026 | Ocena M1, M2 i M3 na KITTI z miarami błędu. Dwie sieci głębi na KITTI. Tabele STF: dobra kontra zła pogoda. Podział SHIFT na uczenie i walidację, próbne dostrojenie na małej próbce. | W toku: ocena na KITTI (gałąź `kitti-eval`). |
+| Do 9 grudnia 2026 | Ocena M1, M2 i M3 na KITTI z miarami błędu. Dwie sieci głębi na KITTI. Tabele STF: dobra kontra zła pogoda. Podział SHIFT na uczenie i walidację, próbne dostrojenie na małej próbce. | W toku. Zrobiona ocena M1, M2 i M3 na KITTI: [wyniki](Wyniki%20KITTI.md). Zostają: druga sieć, STF i SHIFT. |
 | Do 5 stycznia 2027 | Pełne dostrojenie wariantów B i C. Test A, B i C na STF i KITTI. | Nie zaczęte. |
 | 13 stycznia 2027 | Prezentacja końcowa: tabele według pogody i odległości, film z odległościami nad autami, README. | Nie zaczęte. |
 
@@ -31,14 +31,16 @@ do 23:59. Nazwę oddania warto potwierdzić z prowadzącą.
   pogoda i gęsta mgła).
 - `scripts/three_methods.py` uruchamia na nich YOLO, M1 w obu odmianach, M2 (gotowy model, czyli wariant A) i M3.
 - Wyniki są w `results/one_frame/` i w głównym README.
+- `scripts/fetch_kitti.py` pobiera wybraną liczbę klatek KITTI, `scripts/check_kitti.py` sprawdza je, a
+  `scripts/evaluate_kitti.py` liczy błąd metod w przedziałach odległości.
 
 ## Najbliższe kroki
 
-1. **Ocena na KITTI.** Klatki z części treningowej i walidacyjnej (popularny podział 3712/3769), dopasowanie wykryć
+1. **Ocena na KITTI (zrobione na 200 klatkach, [wyniki](Wyniki%20KITTI.md)).** Klatki z części treningowej i walidacyjnej (popularny podział 3712/3769), dopasowanie wykryć
    do etykiet, miary błędu i pierwsza tabela w podziale na odległości. Nie liczymy od razu na całym zbiorze: liczbę
    klatek dostosowujemy na bieżąco (zasada w rozdziale „Kod i zasady pracy”).
-2. **Dopracowanie metod na części treningowej KITTI:** wysokości klas dla M1, obszar ramki dla M2, wybór punktów
-   dla M3 (szczegóły w rozdziale „Metody”).
+2. **Dopracowanie metod na części treningowej KITTI (zrobione):** wysokości klas dla M1, obszar ramki dla M2, wybór
+   punktów dla M3 (szczegóły w rozdziale „Metody”).
 3. **Druga sieć głębi:** UniDepth V2 jako model odniesienia.
 4. **STF**, gdy przyjdzie akceptacja rejestracji: loader, tabele dobra kontra zła pogoda dla M1, M2 i M3.
 5. **SHIFT:** wybór sekwencji dla B i C, wydzielenie walidacji, próbne dostrojenie na małej próbce (czy trening działa).
@@ -77,23 +79,28 @@ odległości, a nie detektory.
   (dla poziomej kamery to c_y);
 - wysokość auta: d = f · h_klasy / h_ramki, gdzie h_klasy to średnia wysokość klasy z etykiet treningowych.
 
-Stan w kodzie: obie odmiany działają. Wysokości klas są na razie wpisane na stałe (auto 1,52 m, ciężarówka 2,6 m,
-autobus 3,2 m). Do zrobienia: policzyć je z części treningowej KITTI.
+Stan w kodzie: obie odmiany działają. Wysokości klas: auto 1,52 m, ciężarówka 2,6 m, autobus 3,2 m. W etykietach
+treningowych KITTI auta mają średnio 1,53 m, furgonetki 2,2 m, a ciężarówki 3,4 m. YOLO nazywa furgonetki
+i ciężarówki tak samo („truck”), stąd wartość pośrednia; inne wartości dawały na części treningowej większy błąd.
+Odmiana z płaszczyzną drogi jest ograniczona do 80 m, bo przy horyzoncie wzór dzieli przez liczbę bliską zeru.
 
 **M2: sieć głębi.** Model liczy mapę głębi całego obrazu, a odległość auta to mediana głębi w środkowej części ramki
 (bez drogi i tła). Depth Anything V2 Metric oceniamy w każdym wariancie dostrojenia (A, B, C).
 
-Stan w kodzie: Depth Anything V2 Metric Outdoor w wersji Small, środkowe 40% ramki. Do zrobienia: dobrać wielkość
-obszaru na części treningowej KITTI, uruchomić UniDepth V2 (przyjmuje parametry kamery) i sprawdzić, która wielkość
-modelu zmieści się w pamięci przy dostrajaniu.
+Stan w kodzie: Depth Anything V2 Metric Outdoor w wersji Small, mediana ze środkowych 40% ramki. Na części
+treningowej KITTI wielkość obszaru (od 20% do 100%) prawie nie zmienia błędu, więc zostaje 40%. Do zrobienia:
+uruchomić UniDepth V2 (przyjmuje parametry kamery) i sprawdzić, która wielkość modelu zmieści się w pamięci
+przy dostrajaniu.
 
 **M3: dane z LiDAR-u.** Punkty rzutujemy do obrazu (KITTI: x = P2 · R0_rect · Tr_velo_to_cam · X) i bierzemy te
 przed kamerą, które wpadają do zmniejszonej ramki. Raportujemy odsetek aut z mniej niż 5 punktami: we mgle to też jest
 wynik. Ramki 3D oznaczano z pomocą LiDAR-u, więc w dobrej pogodzie M3 wypada prawie idealnie z samej konstrukcji
 pomiaru. Trzeba to zaznaczać przy wynikach.
 
-Stan w kodzie: mediana głębi punktów ze środkowych 40% ramki. Do zrobienia: porównać ją na części treningowej KITTI
-z wersją, która usuwa punkty drogi i wybiera przednią powierzchnię auta, i zostawić prostszą, jeśli różnica jest mała.
+Stan w kodzie: mediana głębi punktów ze środkowych 40% ramki. Na części treningowej KITTI porównaliśmy ją z innymi
+wielkościami obszaru i z niskim percentylem (bliższe punkty, czyli przednia powierzchnia auta). Percentyl jest
+dokładniejszy dla typowego auta, ale częściej łapie przeszkodę stojącą przed autem, więc średni błąd rośnie.
+Zostaje mediana z 40%.
 
 ## Dostrojenie (główny wkład projektowy)
 
@@ -211,7 +218,9 @@ zaznaczamy to przy wynikach.
   To samo dotyczy STF i SHIFT. Przy każdej tabeli podajemy, z ilu klatek i aut pochodzi.
 - **Narzędzia:** Python 3.13, PyTorch, numpy, OpenCV, Ultralytics YOLO (YOLO26m), transformers. Ultralytics jest
   na licencji AGPL-3.0, dlatego repozytorium też.
-- **Sprzęt:** uruchamianie gotowych modeli lokalnie, trening na Colabie lub Kaggle (16 GB) albo na serwerze uczelni.
+- **Sprzęt i dane:** małe kroki (ocena na kilkuset klatkach) liczymy lokalnie. Duże dane, przede wszystkim wycinek
+  SHIFT do dostrajania, trzymamy na Dysku Google, a trening uruchamiamy na Colabie. Skrypty używają ścieżek
+  względem katalogu repozytorium (`data/`, `results/`, `checkpoints/`), więc działają tak samo w obu miejscach.
 - Dane, pliki pośrednie i zapisane modele nigdy nie trafiają do gita. Do repozytorium idą tylko wyniki pokazywane
   w README.
 - Nie zgadujemy formatów zbiorów: sprawdzamy oficjalne narzędzia albo README zbioru.
