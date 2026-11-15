@@ -11,8 +11,9 @@ vehicle and a table of errors per method and distance range.
     d<1.25       share of vehicles where estimate and truth differ by less than a factor of 1.25
 
 Run from the repository root, after scripts/fetch_kitti.py; arguments are the frame list (train or
-val) and how many of its frames to use:
+val), how many of its frames to use, and the depth network of M2 (see depth_networks.py, default A):
     .venv/bin/python scripts/evaluate_kitti.py train 100
+    .venv/bin/python scripts/evaluate_kitti.py val 100 depthpro
 Tune the methods on `train` only and keep `val` for the final numbers.
 """
 
@@ -23,10 +24,9 @@ from pathlib import Path
 
 import numpy as np
 from check_kitti import DATA, load
-from PIL import Image
+from depth_networks import load_network
 from scipy.optimize import linear_sum_assignment
-from three_methods import DEPTH_MODEL, DEVICE, m1_height, m1_road, m2_network, m3_lidar
-from transformers import pipeline
+from three_methods import DEVICE, m1_height, m1_road, m2_network, m3_lidar
 from ultralytics import YOLO
 
 OUT = Path("results/kitti")
@@ -72,9 +72,10 @@ def print_table(title, rows, ranges=RANGES):
 def main():
     split = sys.argv[1] if len(sys.argv) > 1 else "train"
     count = int(sys.argv[2]) if len(sys.argv) > 2 else 20
+    network = sys.argv[3] if len(sys.argv) > 3 else "A"
     frames = (DATA / f"{split}.txt").read_text().split()[:count]
     yolo = YOLO("checkpoints/yolo26m.pt")
-    depth_net = pipeline("depth-estimation", model=DEPTH_MODEL, device=DEVICE)
+    depth_net = load_network(network)
 
     rows, unmatched_boxes = [], 0
     seconds = dict(yolo=[], network=[], lidar=[])  # Time per frame of the three slow steps.
@@ -87,7 +88,7 @@ def main():
         classes = [result.names[int(c)] for c in result.boxes.cls]
         seconds["yolo"].append(time.perf_counter() - start)
         start = time.perf_counter()
-        depth = depth_net(Image.fromarray(image))["predicted_depth"].squeeze().cpu().numpy()
+        depth = depth_net(image, P)
         seconds["network"].append(time.perf_counter() - start)
         start = time.perf_counter()
         lidar = [m3_lidar(box, sample["points"], P) for box in boxes]  # (distance, number of points) per box
@@ -117,11 +118,11 @@ def main():
             rows.append(row)
 
     OUT.mkdir(parents=True, exist_ok=True)
-    with open(OUT / f"{split}.csv", "w", newline="") as handle:
+    with open(OUT / f"{split}_{network}.csv", "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    print(f"{len(frames)} frames of KITTI {split}: {len(rows)} labelled vehicles, {unmatched_boxes} YOLO boxes without a label")
+    print(f"{len(frames)} frames of KITTI {split}, M2 network {network}: {len(rows)} labelled vehicles, {unmatched_boxes} YOLO boxes without a label")
 
     # Vehicles cut off by the image edge are left out of the main table: their nearest face is outside
     # the picture, so no method can see it.
@@ -133,7 +134,7 @@ def main():
     yolo_ms, network_ms, lidar_ms = (1000 * np.median(seconds[step]) for step in ("yolo", "network", "lidar"))
     print(f"\nTime per frame on {DEVICE}: YOLO {yolo_ms:.0f} ms, depth network {network_ms:.0f} ms, lidar {lidar_ms:.0f} ms")
     print(f"Frames per second: M1 {1000 / yolo_ms:.1f}, M2 {1000 / (yolo_ms + network_ms):.1f}, M3 {1000 / (yolo_ms + lidar_ms):.1f}")
-    print(f"One row per labelled vehicle saved to {OUT / f'{split}.csv'}")
+    print(f"One row per labelled vehicle saved to {OUT / f'{split}_{network}.csv'}")
 
 
 if __name__ == "__main__":

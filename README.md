@@ -69,7 +69,9 @@ val list were used only once, for the numbers below. AbsRel is the mean of |esti
 - Lidar is the most accurate at every distance. The 3D labels were made with the same lidar, so this is expected.
 - The box height (M1 height) is steady at 8–12%. The road plane (M1 road) is as good up close and twice as bad beyond
   20 m, where one pixel is worth metres and the road is not flat.
-- The depth network, not yet fine-tuned, is at 11–12% everywhere.
+- The depth network, not yet fine-tuned, is at 11–12% everywhere. A second ready-made network, Depth Pro, is at
+  12.6% on the same frames: better up close (7.7%), worse beyond 40 m (17.9%).
+  Run it with `scripts/evaluate_kitti.py val 100 depthpro`.
 - Vehicles more than 30% outside the image are left out: their nearest face is not in the picture.
 - Speed on a laptop (Apple M-series GPU): M1 19 frames per second, M2 3, M3 18, including YOLO.
 

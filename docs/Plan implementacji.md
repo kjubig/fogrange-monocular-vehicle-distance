@@ -41,7 +41,8 @@ do 23:59. Nazwę oddania warto potwierdzić z prowadzącą.
    klatek dostosowujemy na bieżąco (zasada w rozdziale „Kod i zasady pracy”).
 2. **Dopracowanie metod na części treningowej KITTI (zrobione):** wysokości klas dla M1, obszar ramki dla M2, wybór
    punktów dla M3 (szczegóły w rozdziale „Metody”).
-3. **Druga sieć głębi:** UniDepth V2 jako model odniesienia.
+3. **Druga sieć głębi (zrobione, [podsumowanie](Etap%203%20-%20druga%20sieć%20głębi.md)):** model odniesienia. Zamiast UniDepth V2
+   użyliśmy Depth Pro, bo UniDepth nie dało się zainstalować.
 4. **STF**, gdy przyjdzie akceptacja rejestracji: loader, tabele dobra kontra zła pogoda dla M1, M2 i M3.
 5. **SHIFT:** wybór sekwencji dla B i C, wydzielenie walidacji, próbne dostrojenie na małej próbce (czy trening działa).
 6. **Pełne warianty B i C** oraz ocena A, B i C na STF, KITTI i walidacji SHIFT.
