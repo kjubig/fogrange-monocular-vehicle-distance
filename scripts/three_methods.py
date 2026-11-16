@@ -135,7 +135,8 @@ def centre(box):
 
 def m2_network(box, depth):
     x1, y1, x2, y2 = (int(round(value)) for value in centre(box))
-    return float(np.median(depth[y1 : y2 + 1, x1 : x2 + 1]))
+    values = depth[y1 : y2 + 1, x1 : x2 + 1]
+    return float(np.nanmedian(values)) if np.isfinite(values).any() else np.nan  # NaN: pixels the network did not see.
 
 
 def m3_lidar(box, points, P):

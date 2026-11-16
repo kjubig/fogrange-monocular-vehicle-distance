@@ -71,7 +71,7 @@ val list were used only once, for the numbers below. AbsRel is the mean of |esti
   20 m, where one pixel is worth metres and the road is not flat.
 - The depth network, not yet fine-tuned, is at 11–12% everywhere. A second ready-made network, Depth Pro, is at
   12.6% on the same frames: better up close (7.7%), worse beyond 40 m (17.9%).
-  Run it with `scripts/evaluate_kitti.py val 100 depthpro`.
+  Run it with `scripts/evaluate.py kitti val 100 depthpro`.
 - Vehicles more than 30% outside the image are left out: their nearest face is not in the picture.
 - Speed on a laptop (Apple M-series GPU): M1 19 frames per second, M2 3, M3 18, including YOLO.
 
@@ -112,7 +112,7 @@ The KITTI table above needs more frames. Only the frames that are needed are rea
 ```
 
 ```bash
-.venv/bin/python scripts/evaluate_kitti.py val 100
+.venv/bin/python scripts/evaluate.py kitti val 100
 ```
 
 The first script takes about 15 minutes for 200 frames (0.6 GB). The second one checks that every frame can be read
@@ -120,6 +120,36 @@ and that lidar and labels agree, and saves a picture of five random frames to `r
 runs the three methods on 100 frames of the val list (under a minute), pairs YOLO boxes with labels and prints the
 error of each method for 0–20 m, 20–40 m and over 40 m. The methods are tuned on `train`; `val` is kept for the final
 numbers.
+
+### SHIFT and fine-tuning
+
+The depth network is fine-tuned on simulated frames from SHIFT: variant B on good weather, variant C on fog and
+rain. The number after `fetch_shift.py` is how many sequences each variant gets (25 frames per sequence), the number
+after `finetune.py` is the number of training steps.
+
+```bash
+.venv/bin/python scripts/fetch_shift.py 8
+```
+
+```bash
+.venv/bin/python scripts/check_shift.py
+```
+
+```bash
+.venv/bin/python scripts/finetune.py C 200
+```
+
+```bash
+.venv/bin/python scripts/evaluate.py shift val 200 C
+```
+
+```bash
+.venv/bin/python scripts/compare_variants.py shift val
+```
+
+Depth Anything is not told the camera, so before it sees an image, the image is resized to a focal length of 1000
+pixels and cut to 518 rows with the horizon on a fixed row (`prepare` in `scripts/depth_networks.py`). Without this
+the published network doubles every distance on SHIFT, and a network fine-tuned on SHIFT halves them on KITTI.
 
 ## Course materials
 

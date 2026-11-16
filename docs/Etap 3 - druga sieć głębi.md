@@ -12,14 +12,14 @@ zaczniemy ją dostrajać.
 - Nowy plik `scripts/depth_networks.py`: jedna funkcja `load_network(nazwa)` zwraca sieć, która z obrazu robi mapę
   głębi w metrach. Nazwy: `A` (gotowy Depth Anything V2), `B` i `C` (wersje dostrojone, powstaną w etapie 6)
   oraz `depthpro`.
-- `scripts/evaluate_kitti.py` przyjmuje nazwę sieci jako trzeci argument i zapisuje wynik do
+- `scripts/evaluate.py` przyjmuje nazwę sieci jako trzeci argument i zapisuje wynik do
   `results/kitti/<lista>_<sieć>.csv`.
 - Depth Pro policzony na tych samych 100 klatkach walidacyjnych KITTI co wariant A.
 
 Polecenie:
 
 ```bash
-.venv/bin/python scripts/evaluate_kitti.py val 100 depthpro
+.venv/bin/python scripts/evaluate.py kitti val 100 depthpro
 ```
 
 ## Wynik (100 klatek walidacyjnych KITTI, 344 auta)

@@ -1,7 +1,7 @@
 # Wyniki na KITTI (dobra pogoda)
 
 Stan na 14 listopada 2026. To pierwszy wynik liczbowy projektu: jak bardzo każda metoda myli się w dobrej pogodzie,
-zanim cokolwiek dostroimy. Liczby powtarza polecenie `.venv/bin/python scripts/evaluate_kitti.py val 100`.
+zanim cokolwiek dostroimy. Liczby powtarza polecenie `.venv/bin/python scripts/evaluate.py kitti val 100`.
 To podsumowanie etapów 1 i 2 z planu (gałąź `kitti-eval`).
 
 ## Dane i zasady

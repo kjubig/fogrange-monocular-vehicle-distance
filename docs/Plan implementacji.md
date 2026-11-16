@@ -32,7 +32,7 @@ do 23:59. Nazwę oddania warto potwierdzić z prowadzącą.
 - `scripts/three_methods.py` uruchamia na nich YOLO, M1 w obu odmianach, M2 (gotowy model, czyli wariant A) i M3.
 - Wyniki są w `results/one_frame/` i w głównym README.
 - `scripts/fetch_kitti.py` pobiera wybraną liczbę klatek KITTI, `scripts/check_kitti.py` sprawdza je, a
-  `scripts/evaluate_kitti.py` liczy błąd metod w przedziałach odległości.
+  `scripts/evaluate.py` liczy błąd metod w przedziałach odległości.
 
 ## Najbliższe kroki
 
@@ -44,7 +44,8 @@ do 23:59. Nazwę oddania warto potwierdzić z prowadzącą.
 3. **Druga sieć głębi (zrobione, [podsumowanie](Etap%203%20-%20druga%20sieć%20głębi.md)):** model odniesienia. Zamiast UniDepth V2
    użyliśmy Depth Pro, bo UniDepth nie dało się zainstalować.
 4. **STF**, gdy przyjdzie akceptacja rejestracji: loader, tabele dobra kontra zła pogoda dla M1, M2 i M3.
-5. **SHIFT:** wybór sekwencji dla B i C, wydzielenie walidacji, próbne dostrojenie na małej próbce (czy trening działa).
+5. **SHIFT (zrobione, [podsumowanie](Etap%205%20-%20SHIFT%20i%20próbne%20dostrojenie.md)):** wybór sekwencji dla B i C, wydzielenie
+   walidacji, próbne dostrojenie na małej próbce.
 6. **Pełne warianty B i C** oraz ocena A, B i C na STF, KITTI i walidacji SHIFT.
 7. **Końcowe tabele i wykresy, film demo, README.**
 
@@ -88,7 +89,9 @@ Odmiana z płaszczyzną drogi jest ograniczona do 80 m, bo przy horyzoncie wzór
 **M2: sieć głębi.** Model liczy mapę głębi całego obrazu, a odległość auta to mediana głębi w środkowej części ramki
 (bez drogi i tła). Depth Anything V2 Metric oceniamy w każdym wariancie dostrojenia (A, B, C).
 
-Stan w kodzie: Depth Anything V2 Metric Outdoor w wersji Small, mediana ze środkowych 40% ramki. Na części
+Stan w kodzie: Depth Anything V2 Metric Outdoor w wersji Small, mediana ze środkowych 40% ramki. Od etapu 5 każdy
+obraz jest przed podaniem do sieci sprowadzany do wspólnej postaci (ogniskowa 1000 pikseli, 518 wierszy, horyzont
+w stałym miejscu), bo sieć nie zna kamery. Na części
 treningowej KITTI wielkość obszaru (od 20% do 100%) prawie nie zmienia błędu, więc zostaje 40%. Do zrobienia:
 uruchomić UniDepth V2 (przyjmuje parametry kamery) i sprawdzić, która wielkość modelu zmieści się w pamięci
 przy dostrajaniu.
@@ -120,9 +123,10 @@ Zostaje mediana z 40%.
   sceny, więc w wynikach nie piszemy, że jedyną różnicą jest pogoda.
 - **Ocena każdego wariantu:** STF w dobrej kontra złej pogodzie (główny wynik), KITTI (czy dostrojenie nie pogorszyło
   dobrej pogody), walidacja SHIFT.
-- **Skala:** model nie zna parametrów kamery, a kamery SHIFT, KITTI i STF się różnią. Podajemy wyniki surowe
-  i po wyrównaniu skali medianą na obraz, żeby oddzielić błąd skali od wpływu pogody. Na pojedynczych klatkach SHIFT
-  gotowy model zawyża odległości około dwukrotnie.
+- **Skala:** model nie zna parametrów kamery, a kamery SHIFT, KITTI i STF się różnią. Bez korekty gotowy model
+  zawyża odległości na SHIFT około dwukrotnie, a po dostrojeniu na SHIFT zaniża je na KITTI. Dlatego każdy obraz
+  sprowadzamy do wspólnej postaci (szczegóły w podsumowaniu etapu 5). Wyrównanie skali jednym mnożnikiem zostaje
+  w tabelach jako dodatkowy wiersz.
 - Zapisujemy konfigurację i krzywe uczenia (Weights & Biases). Zapisane modele trzymamy poza gitem.
 
 ## Miary i wyniki
