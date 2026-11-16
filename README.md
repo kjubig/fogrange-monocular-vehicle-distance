@@ -9,8 +9,10 @@ All of them start from the same box around a car found by YOLO:
 | **M2** | Depth network | the median of the Depth Anything V2 Metric depth map in the centre of the box |
 | **M3** | Lidar | the median depth of the lidar points falling into the centre of the box |
 
-The ground truth is the distance to the nearest face of the labelled 3D box. The main part of the project will be
+The ground truth is the distance to the nearest face of the labelled 3D box. The main part of the project is
 fine-tuning Depth Anything V2 Metric on simulated fog and rain (SHIFT) and testing it on real bad weather (Seeing Through Fog).
+The fine-tuning is done and measured on SHIFT and KITTI (see below); the test on Seeing Through Fog waits for access
+to the dataset.
 
 ## Current state
 
@@ -42,7 +44,8 @@ SHIFT has no lidar. All numbers are in [`results/one_frame/distances.csv`](resul
 
 - On KITTI the lidar is within 0.4 m of GT; the boxes were labelled from the same lidar, so this is expected.
 - The depth network roughly doubles every SHIFT distance, in clear weather and in fog alike. It was trained on
-  Virtual KITTI 2 and does not know the SHIFT camera. Fine-tuning on SHIFT is meant to fix this.
+  Virtual KITTI 2 and does not know the SHIFT camera. This one-frame script still feeds it the image as it is; the
+  later scripts first bring every image to a common form, which removes the doubling (see "SHIFT and fine-tuning").
 - The road-plane geometry is accurate on SHIFT because its simulated town is flat.
 
 Each picture shows the image with the YOLO boxes (lidar points in red where available), the network's depth map below,
@@ -76,6 +79,37 @@ val list were used only once, for the numbers below. AbsRel is the mean of |esti
 - Speed on a laptop (Apple M-series GPU): M1 19 frames per second, M2 3, M3 18, including YOLO.
 
 A sample this small is a first look, not a benchmark result. More frames will be added when the numbers need it.
+
+## Fine-tuning on simulated weather: variants A, B and C
+
+The depth network comes in three variants. **A** is the network as published. **B** is fine-tuned on SHIFT frames in
+good weather, **C** on SHIFT frames in fog and rain; both on 600 daytime frames for 1000 steps, with the same settings.
+B is the control: it shows what the extra training alone gives, without bad weather in the data.
+
+Error of the distance to vehicles (AbsRel, all distances up to 80 m) on 600 SHIFT validation frames and on the 100
+KITTI validation frames. M1 height is the geometry method, which needs no training.
+
+| Frames | Vehicles | A | B | C | M1 height |
+|---|---|---|---|---|---|
+| SHIFT, good weather | 487 | 18.4% | 11.9% | 12.2% | 14.4% |
+| SHIFT, rain | 182 | 32.7% | 12.6% | 12.3% | 11.6% |
+| SHIFT, fog | 139 | 33.7% | 27.4% | 15.5% | 16.7% |
+| KITTI, good weather | 306 | 11.2% | 12.6% | 11.9% | 9.4% |
+
+![Variants A, B and C on SHIFT](results/shift/val_variants.png)
+
+- In fog only the training on bad weather helps: C halves the error of the published network, B stays close to it.
+  Resampling whole sequences gives a difference between C and B of 6 to 19 percentage points (95% of the draws).
+- In rain and in good weather B and C are equally good, and both much better than A. Here the gain comes from
+  getting used to SHIFT images, not from the weather in the training data.
+- On real good-weather images (KITTI) fine-tuning does no harm: the three variants are within the spread of the sample.
+- Beyond 40 m YOLO finds 18% of the labelled vehicles in fog, against 54% in good weather. The error is measured
+  only on the vehicles it finds.
+- All of this is simulated weather and a small sample (six fog sequences). Whether C helps in real fog is the
+  question for Seeing Through Fog.
+
+SHIFT does not say whether a vehicle is hidden behind another one, and its 2D box surrounds only the visible part.
+We compare that box with the full 3D box drawn into the image and leave out vehicles that are more than 30% hidden.
 
 ## Run
 
@@ -128,7 +162,7 @@ rain. The number after `fetch_shift.py` is how many sequences each variant gets 
 after `finetune.py` is the number of training steps.
 
 ```bash
-.venv/bin/python scripts/fetch_shift.py 8
+.venv/bin/python scripts/fetch_shift.py 24
 ```
 
 ```bash
@@ -136,16 +170,20 @@ after `finetune.py` is the number of training steps.
 ```
 
 ```bash
-.venv/bin/python scripts/finetune.py C 200
+.venv/bin/python scripts/finetune.py C 1000
 ```
 
 ```bash
-.venv/bin/python scripts/evaluate.py shift val 200 C
+.venv/bin/python scripts/evaluate.py shift val 600 C
 ```
 
 ```bash
 .venv/bin/python scripts/compare_variants.py shift val
 ```
+
+The numbers above need `finetune.py` for B and C, and `evaluate.py` for A, B and C on both `shift val 600` and
+`kitti val 100`, before `compare_variants.py`. Fetching 24 sequences per list takes 1.4 GB; one variant trains in
+about 45 minutes on an Apple M-series laptop. The fine-tuned weights are not in the repository.
 
 Depth Anything is not told the camera, so before it sees an image, the image is resized to a focal length of 1000
 pixels and cut to 518 rows with the horizon on a fixed row (`prepare` in `scripts/depth_networks.py`). Without this
@@ -158,6 +196,7 @@ The project description, the implementation plan and the first presentation (in 
 ## Licences
 
 Code: AGPL-3.0 (see `LICENSE`), because Ultralytics YOLO is AGPL-3.0. The datasets are not included.
+The charts in `results/shift/` and `results/kitti/` contain only our numbers.
 The pictures in `results/one_frame/` are built from dataset images and keep their terms, for non-commercial use only:
 KITTI (Geiger et al., CC BY-NC-SA 3.0), SHIFT (Sun et al., CC BY-NC-SA 4.0) and the example frames published in the
 [Seeing Through Fog repository](https://github.com/princeton-computational-imaging/SeeingThroughFog) (Bijelic et al.).

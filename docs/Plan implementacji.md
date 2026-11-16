@@ -1,7 +1,7 @@
 # Plan implementacji
 
 Zespół: Łukasz Kubik i Paweł Mroczek. Założenia projektu są w [opisie projektu](Opis%20projektu.md).
-Ten plan mówi, co dokładnie liczymy, w jakiej kolejności i na jakich danych. Stan na 14 listopada 2026.
+Ten plan mówi, co dokładnie liczymy, w jakiej kolejności i na jakich danych. Stan na 16 listopada 2026.
 
 Mierzymy odległość do pojazdów przed autem trzema metodami i sprawdzamy, jak pogarszają ją mgła, śnieg i deszcz:
 
@@ -18,8 +18,8 @@ Poprawa jest hipotezą do sprawdzenia. Wynik negatywny też jest wynikiem.
 | Termin | Prace | Stan |
 | --- | --- | --- |
 | Prezentacja 1 (slajdy z 4 listopada 2026) | Przegląd literatury, prezentacja założeń, pierwsze uruchomienie metod. | Zrobione. Metody działają na pojedynczych klatkach. Ocena na wielu klatkach KITTI przechodzi do następnego etapu. |
-| Do 9 grudnia 2026 | Ocena M1, M2 i M3 na KITTI z miarami błędu. Dwie sieci głębi na KITTI. Tabele STF: dobra kontra zła pogoda. Podział SHIFT na uczenie i walidację, próbne dostrojenie na małej próbce. | W toku. Zrobiona ocena M1, M2 i M3 na KITTI: [wyniki](Wyniki%20KITTI.md). Zostają: druga sieć, STF i SHIFT. |
-| Do 5 stycznia 2027 | Pełne dostrojenie wariantów B i C. Test A, B i C na STF i KITTI. | Nie zaczęte. |
+| Do 9 grudnia 2026 | Ocena M1, M2 i M3 na KITTI z miarami błędu. Dwie sieci głębi na KITTI. Tabele STF: dobra kontra zła pogoda. Podział SHIFT na uczenie i walidację, próbne dostrojenie na małej próbce. | W toku. Zrobione: ocena M1, M2 i M3 na KITTI ([wyniki](Wyniki%20KITTI.md)), druga sieć (etap 3), SHIFT i próbne dostrojenie (etap 5). Zostaje STF, który czeka na dostęp do zbioru. |
+| Do 5 stycznia 2027 | Pełne dostrojenie wariantów B i C. Test A, B i C na STF i KITTI. | W toku. B i C dostrojone i porównane z A na SHIFT i KITTI ([etap 6](Etap%206%20-%20warianty%20A%20B%20C.md)). Zostaje test na STF. |
 | 13 stycznia 2027 | Prezentacja końcowa: tabele według pogody i odległości, film z odległościami nad autami, README. | Nie zaczęte. |
 
 Na slajdzie 10 prezentacji 1 termin 9 grudnia nazwano „Prezentacja 2”, a ustalenia z 3 listopada mówią o sprawozdaniu
@@ -32,7 +32,10 @@ do 23:59. Nazwę oddania warto potwierdzić z prowadzącą.
 - `scripts/three_methods.py` uruchamia na nich YOLO, M1 w obu odmianach, M2 (gotowy model, czyli wariant A) i M3.
 - Wyniki są w `results/one_frame/` i w głównym README.
 - `scripts/fetch_kitti.py` pobiera wybraną liczbę klatek KITTI, `scripts/check_kitti.py` sprawdza je, a
-  `scripts/evaluate.py` liczy błąd metod w przedziałach odległości.
+  `scripts/evaluate.py` liczy błąd metod w przedziałach odległości (na KITTI i na SHIFT).
+- `scripts/depth_networks.py` wczytuje sieci głębi: warianty A, B, C i Depth Pro.
+- `scripts/fetch_shift.py` i `scripts/check_shift.py` pobierają i sprawdzają wycinek SHIFT, `scripts/finetune.py`
+  dostraja warianty B i C, a `scripts/compare_variants.py` zestawia A, B i C w tabeli i na wykresie.
 
 ## Najbliższe kroki
 
@@ -46,7 +49,8 @@ do 23:59. Nazwę oddania warto potwierdzić z prowadzącą.
 4. **STF**, gdy przyjdzie akceptacja rejestracji: loader, tabele dobra kontra zła pogoda dla M1, M2 i M3.
 5. **SHIFT (zrobione, [podsumowanie](Etap%205%20-%20SHIFT%20i%20próbne%20dostrojenie.md)):** wybór sekwencji dla B i C, wydzielenie
    walidacji, próbne dostrojenie na małej próbce.
-6. **Pełne warianty B i C** oraz ocena A, B i C na STF, KITTI i walidacji SHIFT.
+6. **Pełne warianty B i C (zrobione bez STF, [podsumowanie](Etap%206%20-%20warianty%20A%20B%20C.md))** oraz ocena A, B i C na
+   KITTI i walidacji SHIFT. Ocena na STF czeka na krok 4.
 7. **Końcowe tabele i wykresy, film demo, README.**
 
 ## Role zbiorów
@@ -66,7 +70,9 @@ do 23:59. Nazwę oddania warto potwierdzić z prowadzącą.
   dopasowania to auta pominięte: z nich liczymy skuteczność wykrywania. Fałszywe wykrycia raportujemy osobno i nie
   wchodzą do błędu odległości. Skrypt na pojedynczych klatkach bierze na razie po prostu etykietę o najlepszym IoU.
 - **Podzbiory:** wszystkie obiekty oraz podzbiór „moderate” jak w KITTI (wysokość ramki ≥ 25 px, co najwyżej częściowe
-  zasłonięcie, obcięcie ≤ 30%).
+  zasłonięcie, obcięcie ≤ 30%). Tabela główna pomija auta obcięte w ponad 30%. SHIFT nie podaje obcięcia ani
+  zasłonięcia, więc liczymy je sami: porównujemy widoczną ramkę 2D z rzutem pełnej ramki 3D (szczegóły w podsumowaniu
+  etapu 6).
 - **Przedziały odległości:** 0–20 m, 20–40 m, ponad 40 m.
 - **Warunki:** dobra pogoda, lekka mgła, gęsta mgła, śnieg lub deszcz.
 
@@ -92,9 +98,9 @@ Odmiana z płaszczyzną drogi jest ograniczona do 80 m, bo przy horyzoncie wzór
 Stan w kodzie: Depth Anything V2 Metric Outdoor w wersji Small, mediana ze środkowych 40% ramki. Od etapu 5 każdy
 obraz jest przed podaniem do sieci sprowadzany do wspólnej postaci (ogniskowa 1000 pikseli, 518 wierszy, horyzont
 w stałym miejscu), bo sieć nie zna kamery. Na części
-treningowej KITTI wielkość obszaru (od 20% do 100%) prawie nie zmienia błędu, więc zostaje 40%. Do zrobienia:
-uruchomić UniDepth V2 (przyjmuje parametry kamery) i sprawdzić, która wielkość modelu zmieści się w pamięci
-przy dostrajaniu.
+treningowej KITTI wielkość obszaru (od 20% do 100%) prawie nie zmienia błędu, więc zostaje 40%. Drugą siecią
+jest Depth Pro zamiast UniDepth V2 (etap 3). Wersja Small dostraja się na laptopie bez kłopotu z pamięcią; większych
+wersji nie sprawdzaliśmy.
 
 **M3: dane z LiDAR-u.** Punkty rzutujemy do obrazu (KITTI: x = P2 · R0_rect · Tr_velo_to_cam · X) i bierzemy te
 przed kamerą, które wpadają do zmniejszonej ramki. Raportujemy odsetek aut z mniej niż 5 punktami: we mgle to też jest
@@ -110,7 +116,8 @@ Zostaje mediana z 40%.
 
 - **Punkt wyjścia:** oficjalny model Depth Anything V2 Metric Outdoor (uczony na Virtual KITTI 2, zasięg do 80 m,
   nie przyjmuje parametrów kamery).
-- **Kod:** folder `metric_depth` z repozytorium Depth Anything V2, strata SiLog z maską ważnych pikseli.
+- **Kod:** własna krótka pętla w `scripts/finetune.py` według przepisu z folderu `metric_depth` autorów sieci:
+  strata SiLog z maską ważnych pikseli.
 - **Dane:** SHIFT, widok z przodu, zbiór `discrete`.
 - **Trzy warianty:**
     - A: gotowy model, bez dostrajania;
@@ -127,7 +134,10 @@ Zostaje mediana z 40%.
   zawyża odległości na SHIFT około dwukrotnie, a po dostrojeniu na SHIFT zaniża je na KITTI. Dlatego każdy obraz
   sprowadzamy do wspólnej postaci (szczegóły w podsumowaniu etapu 5). Wyrównanie skali jednym mnożnikiem zostaje
   w tabelach jako dodatkowy wiersz.
-- Zapisujemy konfigurację i krzywe uczenia (Weights & Biases). Zapisane modele trzymamy poza gitem.
+- Krzywe uczenia zapisujemy w `results/shift/finetune_<wariant>.csv` (zamiast Weights & Biases). Zapisane modele
+  trzymamy poza gitem.
+- **Stan:** B i C dostrojone na 600 klatkach, 1000 kroków. We mgle na SHIFT błąd odległości do aut: A 34%, B 27%,
+  C 16%. Na KITTI bez pogorszenia (A 11%, B 13%, C 12%). Test na STF przed nami.
 
 ## Miary i wyniki
 
@@ -223,9 +233,10 @@ zaznaczamy to przy wynikach.
   To samo dotyczy STF i SHIFT. Przy każdej tabeli podajemy, z ilu klatek i aut pochodzi.
 - **Narzędzia:** Python 3.13, PyTorch, numpy, OpenCV, Ultralytics YOLO (YOLO26m), transformers. Ultralytics jest
   na licencji AGPL-3.0, dlatego repozytorium też.
-- **Sprzęt i dane:** małe kroki (ocena na kilkuset klatkach) liczymy lokalnie. Duże dane, przede wszystkim wycinek
-  SHIFT do dostrajania, trzymamy na Dysku Google, a trening uruchamiamy na Colabie. Skrypty używają ścieżek
-  względem katalogu repozytorium (`data/`, `results/`, `checkpoints/`), więc działają tak samo w obu miejscach.
+- **Sprzęt i dane:** na razie wszystko liczymy lokalnie: wycinek SHIFT ma 1,4 GB, a dostrojenie jednego wariantu
+  trwa na laptopie około 45 minut. Gdy dane urosną, trzymamy je na Dysku Google, a trening uruchamiamy na Colabie.
+  Skrypty używają ścieżek względem katalogu repozytorium (`data/`, `results/`, `checkpoints/`), więc działają tak
+  samo w obu miejscach.
 - Dane, pliki pośrednie i zapisane modele nigdy nie trafiają do gita. Do repozytorium idą tylko wyniki pokazywane
   w README.
 - Nie zgadujemy formatów zbiorów: sprawdzamy oficjalne narzędzia albo README zbioru.

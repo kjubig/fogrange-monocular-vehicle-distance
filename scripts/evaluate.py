@@ -38,7 +38,7 @@ from ultralytics import YOLO
 
 RANGES = ((0, 20), (20, 40), (40, MAX_RANGE), (0, MAX_RANGE))  # Metres; the last one is "all distances".
 METHODS = ("m1_road", "m1_height", "m2_network", "m2_scaled", "m3_lidar")
-MAX_TRUNCATION = 0.3  # Share of the vehicle outside the image, from the label.
+MAX_TRUNCATION = 0.3  # Share of the vehicle outside the image (on SHIFT: outside the image or hidden), from the label.
 KITTI_CAMERA_HEIGHT = 1.65  # Metres above the road: Geiger et al., IJRR 2013, Fig. 3.
 
 

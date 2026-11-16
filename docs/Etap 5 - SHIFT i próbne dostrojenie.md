@@ -156,7 +156,7 @@ Odległość do aut, AbsRel (w nawiasie błąd ze znakiem), przedział 0–80 m:
   odłożonych sekwencjach części treningowej (`holdout`), a odległości do aut mierzymy na prawdziwej części
   walidacyjnej, która ma etykiety 3D.
 - **SHIFT nie mówi, czy auto jest ucięte albo zasłonięte.** Za ucięte uznajemy auto, którego ramka dotyka krawędzi
-  obrazu.
+  obrazu. W [etapie 6](Etap%206%20-%20warianty%20A%20B%20C.md) ta reguła okazała się za słaba i została zastąpiona.
 - Skrypt na pojedynczych klatkach (`three_methods.py`) nadal podaje sieci obraz po staremu. Jego wyniki w README
   pokazują więc sieć bez wspólnej postaci obrazu.
 

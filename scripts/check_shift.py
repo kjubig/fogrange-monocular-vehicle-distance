@@ -30,17 +30,21 @@ def load(sequence, frame, weather):
     image = read_rgb(DATA / "images" / sequence / f"{frame:08d}.jpg")
     data = json.loads((DATA / "labels" / sequence / f"{frame:08d}.json").read_text())
     (fx, fy), (cx, cy) = data["intrinsics"]["focal"], data["intrinsics"]["center"]
-    height, width = image.shape[:2]
     labels = []
     for label in data["labels"]:
         if label["category"] in ("car", "truck", "bus"):
             box = np.array([label["box2d"][key] for key in ("x1", "y1", "x2", "y2")])
-            _, box_width, box_length = label["box3d"]["dimension"]  # height, width, length
-            distance = nearest_face(label["box3d"]["location"][2], box_length, box_width, label["box3d"]["orientation"][1])
-            # SHIFT does not say how much of a vehicle is cut off or hidden. A box touching the image
-            # edge counts as cut off.
-            cut_off = box[0] <= 1 or box[1] <= 1 or box[2] >= width - 2 or box[3] >= height - 2
-            labels.append(dict(type=label["category"], box=box, distance=distance, truncated=float(cut_off), occluded=0))
+            box_height, box_width, box_length = label["box3d"]["dimension"]
+            (x, y, z), yaw = label["box3d"]["location"], label["box3d"]["orientation"][1]
+            distance = nearest_face(z, box_length, box_width, yaw)
+            # SHIFT does not say how much of a vehicle is cut off or hidden, but its 2D box surrounds only
+            # the visible part. So we draw the whole 3D box into the image and compare width and height.
+            corners = np.array([[a * box_length / 2, b * box_height / 2, c * box_width / 2] for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)])
+            depth = np.maximum(-np.sin(yaw) * corners[:, 0] + np.cos(yaw) * corners[:, 2] + z, 0.1)
+            u = fx * (np.cos(yaw) * corners[:, 0] + np.sin(yaw) * corners[:, 2] + x) / depth + cx
+            v = fy * (corners[:, 1] + y) / depth + cy
+            visible = min((box[2] - box[0]) / (u.max() - u.min()), (box[3] - box[1]) / (v.max() - v.min()))
+            labels.append(dict(type=label["category"], box=box, distance=distance, truncated=float(np.clip(1 - visible, 0, 1)), occluded=0))
     P = np.array([[fx, 0, cx, 0], [0, fy, cy, 0], [0, 0, 1, 0]], dtype=float)
     return dict(image=image, P=P, points=None, labels=labels, camera_height=CAMERA_HEIGHT, condition=weather)
 

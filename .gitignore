@@ -3,9 +3,16 @@ data/
 checkpoints/
 *.pt
 
-# Results: only the one-frame pictures and table shown in the README are kept.
+# Results: only what the README and docs show is kept: the one-frame pictures and table,
+# the charts comparing variants A, B and C, and the training logs.
 results/*
 !results/one_frame/
+!results/shift/
+!results/kitti/
+results/shift/*
+results/kitti/*
+!results/*/val_variants.png
+!results/shift/finetune_*.csv
 
 # Python
 .venv/
