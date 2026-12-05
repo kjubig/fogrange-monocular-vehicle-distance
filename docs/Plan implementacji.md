@@ -242,6 +242,11 @@ zaznaczamy to przy wynikach.
 - Nie zgadujemy formatów zbiorów: sprawdzamy oficjalne narzędzia albo README zbioru.
 - Przed oceną każdego zbioru rysujemy 5 losowych klatek z ramkami 3D, punktami LiDAR-u i ramkami YOLO.
 - Stałe ziarna losowości, żeby wyniki dało się powtórzyć.
+- **Automatyczne sprawdzanie (CI).** Po każdym pushu GitHub uruchamia `ruff` (literówki, nieużywane importy) i testy
+  z `tests/` (`.github/workflows/check.yml`, około 2 minut). Testy nie potrzebują danych: sprawdzają wzory metod
+  na wymyślonych liczbach, przygotowanie obrazu dla sieci, odczyt głębi SHIFT, regułę zasłoniętych aut w SHIFT
+  i to, czy każdy skrypt się importuje. Wyników na KITTI ani SHIFT CI nie liczy: nie ma tam danych ani karty
+  graficznej. Lokalnie: `.venv/bin/python -m pytest`.
 
 ## Możliwe rozszerzenia
 

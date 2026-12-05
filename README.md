@@ -1,5 +1,7 @@
 # fogrange-monocular-vehicle-distance
 
+[![check](https://github.com/kjubig/fogrange-monocular-vehicle-distance/actions/workflows/check.yml/badge.svg)](https://github.com/kjubig/fogrange-monocular-vehicle-distance/actions/workflows/check.yml)
+
 How far away is the car ahead, seen by a single camera, in fog, snow or rain? We compare three ways to measure it.
 All of them start from the same box around a car found by YOLO:
 
@@ -188,6 +190,17 @@ about 45 minutes on an Apple M-series laptop. The fine-tuned weights are not in 
 Depth Anything is not told the camera, so before it sees an image, the image is resized to a focal length of 1000
 pixels and cut to 518 rows with the horizon on a fixed row (`prepare` in `scripts/depth_networks.py`). Without this
 the published network doubles every distance on SHIFT, and a network fine-tuned on SHIFT halves them on KITTI.
+
+### Tests
+
+```bash
+.venv/bin/python -m pytest
+```
+
+The tests need no dataset: they check the formulas of the methods on made-up numbers (for example that a box
+bottom 100 pixels below the horizon gives 16 m) and that every script imports. GitHub runs them, together with the
+`ruff` style check, after every push (`.github/workflows/check.yml`, about two minutes). Install `pytest` first with
+`uv pip install --python .venv/bin/python pytest`.
 
 ## Course materials
 
