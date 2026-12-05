@@ -1,0 +1,23 @@
+# Runs on GitHub after every push: code style, then the tests in tests/. No dataset and no GPU needed.
+name: check
+
+on: [push, pull_request]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt pytest ruff==0.14.0
+      - name: Code style
+        run: ruff check scripts tests
+      - name: Tests
+        run: python -m pytest
