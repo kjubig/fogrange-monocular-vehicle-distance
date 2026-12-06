@@ -12,5 +12,7 @@ w trudnych warunkach pogodowych”. Kod i pierwsze wyniki opisuje [główne READ
   problemy z kamerą i wynik próby.
 - [Etap 6: warianty A, B i C](Etap%206%20-%20warianty%20A%20B%20C.md): dostrojenie na 600 klatkach, porównanie na SHIFT
   i KITTI, kłopot z zasłoniętymi autami w etykietach SHIFT.
+- [Sprawozdanie 2 (szkic)](SPRAWOZDANIE%202/Sprawozdanie%202%20-%20szkic.md): termin 9 grudnia 2026 r. Cały projekt
+  od początku: metody, sposób liczenia odległości z ramki, zbiory, douczanie i wyniki do etapu 6.
 - [Prezentacja 1](PREZENTACJA%201/): [slajdy (PDF)](PREZENTACJA%201/Prezentacja%20WK%201.pdf)
   i [plan prezentacji](PREZENTACJA%201/Plan%20prezentacji%201.md) z 4 listopada 2026 r. Ten etap jest zakończony.
