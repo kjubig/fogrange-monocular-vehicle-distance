@@ -1,4 +1,4 @@
-"""How wrong is each method on many frames of KITTI or SHIFT?
+"""How wrong is each method on many frames of KITTI, SHIFT or Seeing Through Fog (STF)?
 
 For every frame: YOLO finds the vehicles, each YOLO box is paired with a labelled vehicle, and the
 three methods of three_methods.py estimate the distance. The result is one CSV row per labelled
@@ -19,7 +19,9 @@ use, and the depth network of M2 (see depth_networks.py, default A):
     .venv/bin/python scripts/evaluate.py kitti val 100
     .venv/bin/python scripts/evaluate.py kitti val 100 depthpro
     .venv/bin/python scripts/evaluate.py shift val 200 C
-On KITTI tune the methods on `train` only and keep `val` for the final numbers.
+    .venv/bin/python scripts/evaluate.py stf test 400 C
+On KITTI tune the methods on `train` only and keep `val` for the final numbers. STF is only a test:
+nothing is tuned on it.
 """
 
 import csv
@@ -29,6 +31,7 @@ from pathlib import Path
 
 import check_kitti
 import check_shift
+import check_stf
 import numpy as np
 from depth_networks import load_network
 from finetune import read_frames
@@ -53,6 +56,12 @@ def shift_frames(split, count):
     frames = read_frames(split)
     frames = frames[:: max(1, len(frames) // count)][:count]  # Spread over all sequences of the list.
     return [(f"{s}/{f:08d}", lambda s=s, f=f, w=w: check_shift.load(s, f, w)) for s, f, w in frames]
+
+
+def stf_frames(split, count):
+    frames = check_stf.read_list(split)
+    frames = frames[:: max(1, len(frames) // count)][:count]  # Spread evenly over the weathers of the list.
+    return [(name, lambda name=name, condition=condition: check_stf.load(name, condition)) for name, condition in frames]
 
 
 def iou_matrix(boxes, label_boxes):
@@ -90,7 +99,7 @@ def print_table(title, rows, ranges=RANGES):
 def main():
     dataset, split, count = sys.argv[1], sys.argv[2], int(sys.argv[3])
     network = sys.argv[4] if len(sys.argv) > 4 else "A"
-    frames = {"kitti": kitti_frames, "shift": shift_frames}[dataset](split, count)
+    frames = {"kitti": kitti_frames, "shift": shift_frames, "stf": stf_frames}[dataset](split, count)
     yolo = YOLO("checkpoints/yolo26m.pt")
     depth_net = load_network(network)
 
@@ -106,7 +115,7 @@ def main():
         classes = [result.names[int(c)] for c in result.boxes.cls]
         seconds["yolo"].append(time.perf_counter() - start)
         start = time.perf_counter()
-        depth = depth_net(image, P)
+        depth = depth_net(image, P, sample.get("rows"))  # rows: the part of the image that holds the picture.
         seconds["network"].append(time.perf_counter() - start)
         start = time.perf_counter()
         has_lidar = sample["points"] is not None
@@ -154,7 +163,7 @@ def main():
           f" {MAX_RANGE:.0f} m, {unmatched_boxes} YOLO boxes without a label")
     print(f"m2_scaled = m2_network x {scale:.3f}")
 
-    for condition in sorted({row["condition"] for row in rows}):
+    for condition in dict.fromkeys(row["condition"] for row in rows):  # In the order of the frame list.
         print_table(f"Weather: {condition}. Vehicles at most {100 * MAX_TRUNCATION:.0f}% outside the image (main table)",
                     [row for row in main_rows if row["condition"] == condition])
     print_table("All weather, all labelled vehicles", rows, RANGES[-1:])

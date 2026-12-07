@@ -9,6 +9,11 @@ and how far down the picture the road is, for the images it was trained on: KITT
 to a height of 518 pixels. On another camera all distances come out wrong. To take the camera out of
 the picture, every image is first brought to that same form: resized so that its focal length becomes
 FOCAL pixels, then cut (or padded) to HEIGHT rows with the horizon on row HORIZON_ROW.
+
+Padding repeats the top and bottom rows of the picture. Some cameras leave black edges after their lens
+distortion is removed (Seeing Through Fog: the first 33 and the last 45 rows), and repeating those would show
+the network black bands it has never seen. The dataset loader then names the rows that hold the picture,
+and only those go to the network.
 """
 
 import cv2
@@ -42,15 +47,16 @@ def prepare(image, focal, horizon):
 
 
 def load_network(name):
-    """Return a function (RGB image, projection matrix P) -> depth map in metres with the size of the image.
+    """Return a function (RGB image, projection matrix P, rows) -> depth map in metres with the size of the image.
 
-    Rows that the network did not see (far above or below the horizon) are NaN.
+    rows: (first, end) of the image rows that hold the picture, or None for all of them.
+    Rows that the network did not see (far above or below the horizon, or outside `rows`) are NaN.
     """
     if name == "depthpro":
         processor = DepthProImageProcessor.from_pretrained(NETWORKS[name])
         model = DepthProForDepthEstimation.from_pretrained(NETWORKS[name]).to(DEVICE).eval()
 
-        def depth_pro(image, P):
+        def depth_pro(image, P, rows=None):  # Depth Pro sees the whole image as it is; `rows` is not needed.
             height, width = image.shape[:2]
             inputs = processor(images=Image.fromarray(image), return_tensors="pt").to(DEVICE)
             with torch.no_grad():
@@ -64,17 +70,19 @@ def load_network(name):
 
     model = AutoModelForDepthEstimation.from_pretrained(NETWORKS[name]).to(DEVICE).eval()
 
-    def depth_anything(image, P):
-        height, width = image.shape[:2]
-        pixels, top, resized_height = prepare(image, float(P[0, 0]), float(P[1, 2]))
+    def depth_anything(image, P, rows=None):
+        start, end = rows or (0, image.shape[0])
+        width, height = image.shape[1], end - start  # The height of the picture part only.
+        pixels, top, resized_height = prepare(image[start:end], float(P[0, 0]), float(P[1, 2]) - start)
         with torch.no_grad():
             output = model(pixel_values=pixels[None].to(DEVICE)).predicted_depth[0]
-        # Put the band back into the image: rows first..last of the resized image, scaled to the original size.
+        # Put the band back into the image: rows first..last of the resized picture, scaled to the original size.
         first, last = max(0, top), min(resized_height, top + HEIGHT)
-        rows = slice(round(first * height / resized_height), round(last * height / resized_height))
+        seen_rows = slice(start + round(first * height / resized_height), start + round(last * height / resized_height))
         seen = output[first - top : last - top][None, None]
-        depth = np.full((height, width), np.nan, dtype=np.float32)
-        depth[rows] = torch.nn.functional.interpolate(seen, size=(rows.stop - rows.start, width), mode="bilinear")[0, 0].cpu().numpy()
+        depth = np.full(image.shape[:2], np.nan, dtype=np.float32)
+        depth[seen_rows] = torch.nn.functional.interpolate(seen, size=(seen_rows.stop - seen_rows.start, width),
+                                                           mode="bilinear")[0, 0].cpu().numpy()
         return depth
 
     return depth_anything

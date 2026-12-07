@@ -3,15 +3,21 @@ data/
 checkpoints/
 *.pt
 
+# Download links for Seeing Through Fog: they carry a temporary AWS token, and the terms forbid passing the data on.
+database/
+
 # Results: only what the README and docs show is kept: the one-frame pictures and table,
 # the charts comparing variants A, B and C, and the training logs.
 results/*
 !results/one_frame/
 !results/shift/
 !results/kitti/
+!results/stf/
 results/shift/*
 results/kitti/*
+results/stf/*
 !results/*/val_variants.png
+!results/stf/test_variants.png
 !results/shift/finetune_*.csv
 
 # Python

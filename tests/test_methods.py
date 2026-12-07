@@ -8,10 +8,14 @@ import importlib
 import json
 from pathlib import Path
 
+import types
+
 import cv2
+import depth_networks
 import numpy as np
 import pytest
 import torch
+import check_stf
 from check_shift import load
 from depth_networks import HEIGHT, HORIZON_ROW, prepare
 from evaluate import iou_matrix
@@ -85,6 +89,29 @@ def test_prepare_pads_a_short_image():
     assert pixels.shape[1] == HEIGHT and top == 100 - HORIZON_ROW
 
 
+def test_network_sees_only_the_picture_rows(monkeypatch):
+    # An STF frame: grey picture in rows 33-978, black undistortion edges above and below.
+    inputs = []
+
+    class Network(torch.nn.Module):  # Stands in for Depth Anything: remembers its input, answers 20 m everywhere.
+        def forward(self, pixel_values):
+            inputs.append(pixel_values)
+            return types.SimpleNamespace(predicted_depth=torch.full((1, *pixel_values.shape[2:]), 20.0))
+
+    monkeypatch.setattr(depth_networks.AutoModelForDepthEstimation, "from_pretrained", lambda name: Network())
+    network = depth_networks.load_network("A")
+    image = np.zeros((1024, 1920, 3), dtype=np.uint8)
+    image[slice(*check_stf.PICTURE_ROWS)] = 128
+    camera = np.array([[2355.7, 0, 988.1, 0], [0, 2355.7, 508.1, 0], [0, 0, 1, 0]])
+
+    depth = network(image, camera, check_stf.PICTURE_ROWS)
+    assert inputs[-1].min() > -1  # Black would be about -2 after the network's colour scaling.
+    assert np.isnan(depth[: check_stf.PICTURE_ROWS[0]]).all() and np.isnan(depth[check_stf.PICTURE_ROWS[1] :]).all()
+    assert np.nanmin(depth) == np.nanmax(depth) == pytest.approx(20.0)
+    network(image, camera)  # Without the rows, the black edges are repeated into the padding.
+    assert inputs[-1].min() < -1
+
+
 def test_read_depth(tmp_path, monkeypatch):
     # SHIFT stores depth in 24 bits of a PNG spanning 1000 m: 10 m is 167772 = 2 * 65536 + 143 * 256 + 92.
     monkeypatch.setattr("finetune.DATA", tmp_path)
@@ -119,3 +146,24 @@ def test_shift_hidden_vehicle(tmp_path, monkeypatch):
     assert visible["distance"] == pytest.approx(17.75)
     assert visible["truncated"] < 0.05
     assert hidden["truncated"] > 0.3
+
+
+def test_stf_labels(tmp_path, monkeypatch):
+    # Two lines in the STF format (KITTI columns, then extra ones): a car 20 m ahead seen from behind,
+    # 4.5 m long, so its nearest face is 17.75 m away; and a car with only a 2D box, which is skipped.
+    monkeypatch.setattr("check_stf.DATA", tmp_path)
+    for folder in ("labels", "cam_stereo_left_lut", "lidar_hdl64_strongest"):
+        (tmp_path / folder).mkdir()
+    (tmp_path / "calib.txt").write_text("P2: 1000 0 960 0 0 1000 512 0 0 0 1 0\nR0_rect: 1 0 0 0 1 0 0 0 1\n"
+                                        "Tr_velo_to_cam: 0 -1 0 0 0 0 -1 0 1 0 0 0\n")
+    extra = " 0 0 0 1.00 0 0 0 1 True True True False"
+    (tmp_path / "labels" / "frame.txt").write_text(
+        "PassengerCar 0.00 0 -1 900 480 1020 560 1.5 1.8 4.5 0 1.24 20.0 -1.5708" + extra + "\n"
+        "PassengerCar 0.00 0 -1 100 480 140 510 -1 -1 -1 -1000 -1000 -1000 -1" + extra + "\n")
+    cv2.imwrite(str(tmp_path / "cam_stereo_left_lut" / "frame.png"), np.zeros((1024, 1920, 3), dtype=np.uint8))
+    np.array([[22.0, 0.0, 0.0, 1, 1]], dtype=np.float32).tofile(tmp_path / "lidar_hdl64_strongest" / "frame.bin")
+    sample = check_stf.load("frame", "dense_fog")
+    (car,) = sample["labels"]
+    assert car["distance"] == pytest.approx(17.75)
+    assert sample["only_2d"] == 1
+    assert sample["points"][0] == pytest.approx([0.0, 0.0, 22.0])  # Lidar x forward becomes camera z.
