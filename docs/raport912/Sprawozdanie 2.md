@@ -350,9 +350,13 @@ Wpływ pogody i douczenia porównujemy zawsze **w obrębie jednego zbioru**, bo 
   w folderze `splits/` repozytorium, a my z nich korzystamy. W zbiorze jest też 1500 klatek ze sztucznej mgły
   w hali (komora mgłowa), ale mają one tylko ramki 2D, więc nie trafiają do naszych tabel. Obejrzeliśmy po kilka
   klatek z każdej grupy: we mgle widać prawdziwą mgłę na drodze. Listy autorów nie są jednak całkiem rozłączne:
-  lista `rain` nie dzieli się na dzień i noc i ma klatki wspólne z innymi listami. W naszej próbce 4 klatki grupy
-  „śnieg lub deszcz” są też na listach nocnych (2 na `snow_night`, 2 na `test_clear_night`), a 1 klatka dobrej
-  pogody jest też na liście `rain`. To 5 z 400 klatek; w teście końcowym je wymienimy.
+  lista `rain` nie dzieli się na dzień i noc i ma klatki wspólne z innymi listami. W naszej próbce 8 klatek grupy
+  „śnieg lub deszcz” jest też na listach nocnych (2 na `snow_night`, 2 na `test_clear_night`, 4 na
+  `val_clear_night`, te ostatnie z 3 lutego 2018 r., 21:37–21:48), a 1 klatka dobrej pogody jest też na liście
+  `rain`. To 9 z 400 klatek. Bez 8 klatek nocnych błąd gotowej sieci w grupie „śnieg lub deszcz” spada z 15,6%
+  do 15,1%, a błąd M1 wysokość rośnie z 12,9% do 13,2%, więc wnioski się nie zmieniają. Klatka dobrej pogody ma
+  jedno oznaczone auto, którego YOLO nie znalazł, więc nie wpływa na błędy odległości. W teście końcowym
+  wymienimy wszystkie te klatki.
 - **Wybór klatek.** Bierzemy listy pogody przygotowane przez autorów (folder `splits/` ich repozytorium), dzienne
   (poza listą `rain`, która nie ma podziału na dzień i noc), i z każdej grupy 100 klatek z etykietami, losowanych ze
   stałym ziarnem:
@@ -593,9 +597,11 @@ Co widać:
   wysokość psuje się blisko (19,8%); możliwe, że winne są mniej dokładne ramki YOLO przy zamazanych krawędziach aut,
   ale tego nie sprawdzaliśmy.
 - **M1 droga** jest dobra do 20 m (9–11%), a dalej dwa razy gorsza niż na KITTI (25–31%) i stale zaniża
-  (−18 do −21% powyżej 40 m). Dół oznaczonych aut leży średnio na wysokości 1,26 + 0,0046 · z metra pod kamerą
-  zamiast stałych 1,24 m, czyli horyzont jest średnio około 11 pikseli niżej niż w kalibracji (kąt około 0,26°).
-  Taki stały spadek drogi albo pochylenie kamery daje właśnie około −18% przy 60 m.
+  (−18 do −21% powyżej 40 m). Dół oznaczonych aut leży tym niżej pod kamerą, im dalej stoi auto. Prosta dopasowana
+  do etykiet (1040 pojazdów do 80 m, ucięcie najwyżej 0,3) to y = 1,21 + 0,0073 · z metra zamiast stałych 1,24 m.
+  Droga lekko opada albo kamera jest odrobinę pochylona, więc horyzont leży niżej, niż zakłada kalibracja.
+  Kierunek zgadza się z zaniżaniem, ale sama ta prosta przewiduje przy 60 m około −25%, więcej niż −18% w tabeli,
+  więc nie wyjaśnia wszystkiego. Dokładniej sprawdzimy to w następnym etapie.
 - **M3 LiDAR** ma 1–8% błędu i we mgle się nie pogarsza. Te liczby są jednak zawyżone przez sposób oznaczania:
   ramkę 3D dostało tylko auto, które LiDAR widział. Mgła ujawnia się gdzie indziej: powyżej 40 m LiDAR daje wynik
   tylko dla 47–62% wykrytych aut, najmniej w gęstej mgle. W dodatku 34–43% pojazdów ma tylko ramkę 2D i nie ma ich
@@ -670,7 +676,11 @@ Pogrubione: przedział nie obejmuje zera. Minus oznacza, że pierwszy wariant my
 
 Najważniejsza przyczyna wydaje się prosta: **prawdziwa mgła w dzień z nagrań STF prawie nie pogarsza gotowej
 sieci** (13–16% błędu wobec 14% w dobrej pogodzie), więc douczenie nie ma czego naprawiać. Mgła STF w dzień
-jest dla obrazu dużo słabsza niż mgła w SHIFT: kontrast obrazu spada o 32% (w SHIFT o 54%). Do tego liczymy tylko
+jest dla obrazu dużo słabsza niż mgła w SHIFT: kontrast obrazu spada o 27% (0,37 → 0,27), a w SHIFT
+o 48% (0,41 → 0,21). Kontrast to odchylenie standardowe jasności obrazu w skali szarości podzielone przez średnią
+jasność, uśrednione po klatkach (w STF tylko wiersze 33–978, bez czarnych pasów; porównujemy gęstą mgłę z dobrą
+pogodą). Samo odchylenie standardowe spada w obu zbiorach podobnie, o około 35%, bo mgła w SHIFT mocno rozjaśnia
+obraz. Do tego liczymy tylko
 auta z ramką 3D, czyli te, które widział LiDAR, a więc raczej bliższe i lepiej widoczne. Wniosek dotyczy więc
 takiej mgły i takich aut. Główny błąd sieci na STF zależy od odległości i jest taki sam w każdej pogodzie. Inne możliwe przyczyny, niesprawdzone: mgła w CARLA to
 prosty filtr, który wygląda inaczej niż prawdziwa mgła, a 600 klatek z symulatora wystarcza, żeby sieć przesunęła
@@ -689,7 +699,7 @@ stronie.
    do testu na STF. Wyniki zgadzają się z rozdziałem 8.2 z dokładnością do 0,1 punktu (mgła: A 33,7%, B 27,4%,
    C 15,5%). Pliki nie są zamienione ani nieaktualne.
 2. **Czy grupy pogody są dobre.** Pogodę oznaczali ludzie (rozdział 6.3), a na obejrzanych klatkach mgła i śnieg
-   są widoczne. 5 z 400 klatek jest też na innej liście pogody albo na liście nocnej (rozdział 6.3); wszystkie
+   są widoczne. 9 z 400 klatek jest też na innej liście pogody albo na liście nocnej (rozdział 6.3); wszystkie
    z grupy „śnieg lub deszcz” albo dobrej, więc nie dotyczą mgły. Klatki z komory mgłowej nie wchodzą do tabel.
 3. **Czy to wina detektora.** Błąd odległości liczymy tylko dla aut, które YOLO znalazł, więc pominięte auta go
    nie podnoszą. YOLO pomija głównie auta mocno zasłonięte (ponad 40%): to 74–94% pominiętych aut w każdej pogodzie,
