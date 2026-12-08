@@ -15,9 +15,10 @@ we mgle** (błąd 34% → 16%), a **na prawdziwej mgle nie daje zysku** wobec si
 wobec 13,0%). Powód wydaje się prosty: prawdziwa mgła w dzień prawie nie pogarsza gotowej sieci, więc douczenie
 nie ma czego naprawiać. Tyle samo douczenia na dobrej pogodzie z symulatora szkodzi na prawdziwych zdjęciach,
 wyraźnie we mgle, a dane ze złą pogodą większość tej szkody znoszą. Każdy wariant douczyliśmy raz, więc różnice
-między wariantami nie obejmują losowości douczania (rozdział 11). Bez LiDAR-u na prawdziwych drogach najlepiej
-wypada prosta geometria z wysokości ramki (w dobrej pogodzie i lekkiej mgle); w śniegu i gęstej mgle nie różni się
-istotnie od gotowej sieci. Po drodze znaleźliśmy i poprawiliśmy usterkę w przygotowaniu obrazów STF, która zawyżała
+między wariantami nie obejmują losowości douczania (rozdział 11). Na STF bez LiDAR-u najlepiej wypada prosta
+geometria z wysokości ramki (w dobrej pogodzie i lekkiej mgle); w śniegu i gęstej mgle nie różni się istotnie od
+gotowej sieci. Na KITTI najdokładniejsza bez LiDAR-u jest inna gotowa sieć, UniDepth V2 (błąd 7% wobec 11% naszej
+sieci); na STF policzymy ją w następnym etapie. Po drodze znaleźliśmy i poprawiliśmy usterkę w przygotowaniu obrazów STF, która zawyżała
 błąd sieci we mgle (rozdział 9); wniosek się przez nią nie zmienił.
 
 ## 1. Cel i pytanie
@@ -33,7 +34,7 @@ Ten etap obejmuje (slajd 10 prezentacji 1, termin 9.12):
 
 | Zaplanowane na 9.12 | Stan |
 | --- | --- |
-| Sieci głębi na KITTI | zrobione: Depth Anything V2 Metric i Depth Pro (rozdział 8.1) |
+| Sieci głębi na KITTI | zrobione: Depth Anything V2 Metric, UniDepth V2 i dodatkowo Depth Pro (rozdział 8.1) |
 | STF: wyniki pogoda × odległość | zrobione: 400 klatek, 4 rodzaje pogody (rozdziały 6.3 i 8.4) |
 | SHIFT: podział na uczenie i walidację | zrobione (rozdział 6.2) |
 | Z planu na 5.01: douczenie wariantów B i C, test na KITTI i STF | zrobione przed terminem (rozdziały 7 i 8) |
@@ -194,9 +195,15 @@ z maską samochodu.*
 
 *Pomiar z próby na 200 klatkach SHIFT (etap 5). Na KITTI nic się nie zmienia, bo to „domowa” kamera sieci.*
 
-**Druga sieć, do porównania: Depth Pro** (Apple, `apple/DepthPro-hf`). Duża sieć, która przyjmuje ogniskową kamery.
-Podajemy jej prawdziwą ogniskową z kalibracji, a jej wynik zamieniamy na metry tak samo jak w kodzie autorów.
-Nie douczamy jej. Plan zakładał UniDepth V2, ale jego instalacji nie udało się przeprowadzić (rozdział 10).
+**Druga sieć, do porównania: UniDepth V2** (Piccinelli i in., 2025) w wersji Small (`lpiccinelli/unidepth-v2-vits14`),
+tej samej wielkości co nasza. W przeciwieństwie do Depth Anything przyjmuje parametry kamery: dostaje cały obraz bez
+zmian i prawdziwą macierz kamery z kalibracji. Nie douczamy jej. Nie ma jej w PyPI, więc instalujemy kod autorów
+przypięty do jednej wersji (rozdział 13). Z listy zależności pomijamy `triton` i `xformers`: pierwszej kod nie używa,
+a druga tylko przyspiesza liczenie na kartach NVIDIA. Na laptopie sieć liczy w pełnej precyzji, a autorzy na kartach
+NVIDIA w połówkowej, więc wyniki mogą się różnić od tamtych na poziomie zaokrągleń.
+
+**Dodatkowo Depth Pro** (Apple, `apple/DepthPro-hf`). Duża sieć, która przyjmuje ogniskową kamery. Podajemy jej
+prawdziwą ogniskową z kalibracji, a jej wynik zamieniamy na metry tak samo jak w kodzie autorów. Nie douczamy jej.
 
 **Wiersz pomocniczy `m2_scaled`.** Sieć bez wiedzy o kamerze może mylić się o stały czynnik. Dla porównania
 podajemy też wynik po jednym wspólnym mnożniku dla całego przebiegu (mediana stosunku prawda / oszacowanie).
@@ -423,33 +430,39 @@ tak samo.
 
 ## 8. Wyniki
 
-### 8.1 KITTI, dobra pogoda: trzy metody i dwie sieci głębi
+### 8.1 KITTI, dobra pogoda: trzy metody i trzy sieci głębi
 
 100 klatek z listy val, 344 oznaczone auta. AbsRel, w nawiasie błąd ze znakiem. M2 to Depth Anything V2 (A)
-ze wspólną postacią obrazu.
+ze wspólną postacią obrazu. UniDepth V2 i Depth Pro to gotowe sieci do porównania (rozdział 4.2), liczone na tych
+samych ramkach YOLO.
 
-| Odległość | Aut | YOLO znalazł | M1 droga | M1 wysokość | M2 sieć (A) | Depth Pro | M3 LiDAR |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 0–20 m | 121 | 92% | 10,3% (+4) | 11,7% (+8) | 10,8% (+6) | 7,7% (−3) | 3,6% (+2) |
-| 20–40 m | 143 | 89% | 21,5% (+5) | 8,3% (+3) | 11,4% (+4) | 14,1% (−12) | 3,6% (−2) |
-| ponad 40 m | 80 | 85% | 19,6% (−6) | 7,6% (0) | 11,7% (+3) | 17,9% (−16) | 2,3% (−2) |
-| wszystkie | 344 | 89% | 17,0% (+2) | 9,4% (+4) | 11,2% (+5) | 12,6% (−10) | 3,3% (0) |
+| Odległość | Aut | YOLO znalazł | M1 droga | M1 wysokość | M2 sieć (A) | UniDepth V2 | Depth Pro | M3 LiDAR |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0–20 m | 121 | 92% | 10,3% (+4) | 11,7% (+8) | 10,8% (+6) | 6,5% (−5) | 7,7% (−3) | 3,6% (+2) |
+| 20–40 m | 143 | 89% | 21,5% (+5) | 8,3% (+3) | 11,4% (+4) | 6,7% (−3) | 14,1% (−12) | 3,6% (−2) |
+| ponad 40 m | 80 | 85% | 19,6% (−6) | 7,6% (0) | 11,7% (+3) | 7,9% (−2) | 17,9% (−16) | 2,3% (−2) |
+| wszystkie | 344 | 89% | 17,0% (+2) | 9,4% (+4) | 11,2% (+5) | 6,9% (−3) | 12,6% (−10) | 3,3% (0) |
 
-| Miara (wszystkie odległości) | M1 droga | M1 wysokość | M2 sieć (A) | M3 LiDAR |
-| --- | --- | --- | --- | --- |
-| RMSE | 9,4 m | 3,5 m | 5,3 m | 2,8 m |
-| Auta z błędem < 10% | 43% | 67% | 56% | 91% |
-| δ < 1,25 | 75% | 94% | 90% | 96% |
+| Miara (wszystkie odległości) | M1 droga | M1 wysokość | M2 sieć (A) | UniDepth V2 | M3 LiDAR |
+| --- | --- | --- | --- | --- | --- |
+| RMSE | 9,4 m | 3,5 m | 5,3 m | 3,6 m | 2,8 m |
+| Auta z błędem < 10% | 43% | 67% | 56% | 81% | 91% |
+| δ < 1,25 | 75% | 94% | 90% | 95% | 96% |
 
 - **LiDAR jest najdokładniejszy** (3%), czego należało się spodziewać, bo etykiety powstały z jego pomocą.
 - **M1 wysokość jest stabilna** (8–12%) i nie psuje się z odległością.
 - **M1 droga** jest dobra blisko i dwa razy gorsza powyżej 20 m: daleko jeden piksel to kilka metrów, a droga nie jest
   idealnie płaska.
 - **Sieć głębi** myli się o około 11% na każdym dystansie i lekko zawyża.
-- **Depth Pro** jest lepszy blisko, ale coraz bardziej zaniża dalej. Nasza sieć nie odstaje więc od innej
-  nowoczesnej sieci. Depth Anything V2 Metric uczono na symulowanej kopii KITTI, a Depth Pro nie widział podobnych
-  scen, więc porównanie nie jest w pełni równe.
-- Na części train (417 aut) wyniki były podobne: 14,7%, 8,8%, 11,5% i 3,7%.
+- **UniDepth V2 jest najdokładniejszą metodą bez LiDAR-u** (6,9%, na każdym dystansie 6–8%) i lekko zaniża. Wobec
+  naszej sieci (A) to o 4,4 punktu mniej (przedział z losowania klatek: od 3,0 do 5,9), a wobec M1 wysokość o 2,5
+  punktu mniej (od 1,3 do 3,7). Sieć ma tę samą wielkość co nasza. Możliwe przyczyny, niesprawdzone: dostaje
+  macierz kamery, a uczono ją także na prawdziwych nagraniach z samochodów (m.in. Waymo, Argoverse2, A2D2).
+- **Depth Pro** jest lepszy blisko, ale coraz bardziej zaniża dalej; w sumie wypada podobnie jak nasza sieć.
+- **Żadnej z trzech sieci nie uczono na prawdziwym KITTI** (według list danych w ich artykułach). Depth Anything V2
+  Metric douczono na Virtual KITTI 2, symulowanej kopii KITTI. Depth Pro też widział Virtual KITTI 2 i inne
+  symulowane sceny drogowe (tabela 15 jego artykułu). UniDepth V2 uczono na 23 zbiorach bez KITTI.
+- Na części train (417 aut) wyniki były podobne: 14,7%, 8,8%, 11,5% i 3,7%; UniDepth V2 ma tam 7,5%.
 
 ### 8.2 SHIFT: pogoda × odległość, warianty A, B, C
 
@@ -663,8 +676,9 @@ takiej mgły i takich aut. Główny błąd sieci na STF zależy od odległości 
 prosty filtr, który wygląda inaczej niż prawdziwa mgła, a 600 klatek z symulatora wystarcza, żeby sieć przesunęła
 się w stronę symulatora.
 
-Bez LiDAR-u na prawdziwych drogach najlepiej wypada geometria z wysokości ramki (M1 wysokość, 11–12%) w dobrej
-pogodzie i lekkiej mgle. W śniegu i w gęstej mgle M1 wysokość i gotowa sieć nie różnią się istotnie.
+Na STF bez LiDAR-u najlepiej wypada geometria z wysokości ramki (M1 wysokość, 11–12%) w dobrej pogodzie i lekkiej
+mgle. W śniegu i w gęstej mgle M1 wysokość i gotowa sieć nie różnią się istotnie. Na KITTI w dobrej pogodzie
+najdokładniejsza bez LiDAR-u jest gotowa sieć UniDepth V2 (6,9%), której na STF jeszcze nie liczyliśmy.
 
 ### 8.6 Sprawdzenie, czy wynik nie jest skutkiem błędu
 
@@ -733,9 +747,10 @@ każdej liczbie podajemy liczbę aut i sprawdzamy rozrzut.
 
 ## 10. Odstępstwa od planu
 
-- **Depth Pro zamiast UniDepth V2** jako druga sieć. UniDepth nie ma pakietu w PyPI i wymaga instalacji
-  z repozytorium autorów; na tym etapie jej nie przeprowadziliśmy. Depth Pro plan wymieniał jako opcję. Policzyliśmy
-  go na KITTI; na STF jeszcze nie (rozdział 12).
+- **UniDepth V2 później, niż zakładał plan.** Nie ma go w PyPI, a w etapie 3 jego instalację z repozytorium autorów
+  odłożyliśmy i jako drugą sieć policzyliśmy Depth Pro, który plan wymieniał jako opcję. UniDepth V2 doliczyliśmy
+  przed oddaniem tego sprawozdania, na razie tylko na KITTI. Depth Pro zostaje jako dodatkowe porównanie. Na STF
+  nie policzyliśmy jeszcze żadnej z tych dwóch sieci (rozdział 12).
 - **Wspólna postać obrazu** zamiast samego wyrównania skali po fakcie: błąd zależał od odległości, więc jeden
   mnożnik go nie usuwał.
 - **Własna krótka pętla douczania** na wersji sieci z biblioteki `transformers` zamiast kodu `metric_depth` autorów.
@@ -773,7 +788,7 @@ każdej liczbie podajemy liczbę aut i sprawdzamy rozrzut.
 mamy już główną część etapu na 5.01: douczone warianty B i C, porównane z A na SHIFT, KITTI i STF (rozdziały 7
 i 8). Na oddanie projektu (13.01) plan z prezentacji 1 przewiduje:
 
-1. Tabele końcowe: pogoda × odległość dla M1, M2 (A, B, C i druga sieć) i M3, z liczbą aut, nagrań i przedziałami.
+1. Tabele końcowe: pogoda × odległość dla M1, M2 (A, B, C, UniDepth V2 i Depth Pro) i M3, z liczbą aut, nagrań i przedziałami.
 2. Skuteczność wykrywania i fałszywe wykrycia w podziale na pogodę. Pojazdy STF z samą ramką 2D liczymy jako
    „do pominięcia”, nie jako fałszywe wykrycia.
 3. Film z odległościami nad autami (sekwencja SHIFT we mgle i nagranie KITTI; klatki STF tylko po zamazaniu ludzi
@@ -788,7 +803,8 @@ i 8). Na oddanie projektu (13.01) plan z prezentacji 1 przewiduje:
    klatek, przede wszystkim wszystkie dzienne klatki mgły z etykietami (633 lekkiej i 572 gęstej). Obecne 400 klatek
    zostaną w środku i podamy je też osobno.
 3. **Świeże klatki KITTI val** (np. 101–500), których nie użyliśmy w etapie 5.
-4. **Druga sieć na STF:** Depth Pro na tym samym teście; jedna próba z UniDepth V2 na Colabie.
+4. **UniDepth V2 i Depth Pro na STF**, na tym samym teście. Na KITTI UniDepth V2 jest najdokładniejszą metodą
+   bez LiDAR-u, więc najważniejsze będzie, czy ta przewaga utrzyma się we mgle.
 5. **Część STF do decyzji („dev”):** klatki z list `train_clear_day` i `val_clear_day` oraz nagrania złej pogody spoza
    testu. Na nich, a nie na teście, sprawdzimy przyczynę błędu zależnego od odległości (wysokość kamery STF 1,24 m
    wobec 1,65 m w KITTI; uzupełnianie brzegów obrazu odbiciem zamiast powtórzenia krawędzi).
@@ -816,6 +832,20 @@ Kod i instrukcje są w README repozytorium. Najważniejsze polecenia:
 
 ```bash
 .venv/bin/python scripts/evaluate.py kitti val 100 A
+```
+
+UniDepth V2 (rozdział 4.2) instaluje się osobno, z kodu autorów przypiętego do jednej wersji, bez `triton` i `xformers`:
+
+```bash
+uv pip install --python .venv/bin/python einops timm wandb
+```
+
+```bash
+uv pip install --python .venv/bin/python --no-deps "unidepth @ git+https://github.com/lpiccinelli-eth/UniDepth@8d8cfe4c7ee15297099983607febf0d4f32eb3d6"
+```
+
+```bash
+.venv/bin/python scripts/evaluate.py kitti val 100 unidepth
 ```
 
 ```bash
@@ -862,7 +892,8 @@ Przedziały z losowania nagrań (rozdziały 8.2 i 8.4) i sieć na ramkach z etyk
 .venv/bin/python scripts/label_boxes.py
 ```
 
-Testy bez danych (wzory metod, przygotowanie obrazu, reguła zasłoniętych aut, wczytywanie etykiet STF) uruchamia GitHub po każdej zmianie
+Testy bez danych (wzory metod, przygotowanie obrazu, reguła zasłoniętych aut, wczytywanie etykiet STF,
+losowanie przedziałów) uruchamia GitHub po każdej zmianie
 w repozytorium.
 
 ## 14. Źródła
@@ -879,7 +910,10 @@ w repozytorium.
   [model](https://huggingface.co/apple/DepthPro-hf).
 - Ultralytics YOLO26, [dokumentacja](https://docs.ultralytics.com/).
 - Cabon, Murray, Humenberger: *Virtual KITTI 2*, 2020.
-- Piccinelli i in.: *UniDepth*, CVPR 2024 (planowana druga sieć).
+- Piccinelli i in.: *UniDepthV2: Universal Monocular Metric Depth Estimation Made Simpler*, 2025;
+  [arXiv:2502.20110](https://arxiv.org/abs/2502.20110), [kod](https://github.com/lpiccinelli-eth/UniDepth),
+  [model](https://huggingface.co/lpiccinelli/unidepth-v2-vits14). Kod i wagi na licencji CC BY-NC 4.0, czyli tylko
+  do użytku niekomercyjnego. Pierwsza wersja: Piccinelli i in., *UniDepth*, CVPR 2024.
 - Przegląd literatury z prezentacji 1 (za [Opisem projektu](../Opis%20projektu.md)):
   [Evaluation of Metric Monocular Depth Estimation Models Under Adverse Weather (ISPRS 2026)](https://isprs-annals.copernicus.org/articles/XI-2-2026/473/2026/),
   [md4all (Gasperini i in., ICCV 2023)](https://openaccess.thecvf.com/content/ICCV2023/html/Gasperini_Robust_Monocular_Depth_Estimation_under_Challenging_Conditions_ICCV_2023_paper.html),

@@ -2,7 +2,9 @@
 
     A          Depth Anything V2 Metric Outdoor (Small) as published: variant A of the project
     B, C       the same network fine-tuned on SHIFT in good weather (B) and in fog and rain (C)
-    depthpro   Depth Pro, a second ready-made network used as a reference
+    unidepth   UniDepth V2 (Small), the ready-made reference network of the plan; it is given the camera matrix.
+               Optional: it is not on PyPI, so it is installed apart from requirements.txt (see README).
+    depthpro   Depth Pro, a further ready-made network for comparison
 
 Depth Anything is not told anything about the camera. It learns how large things look at each distance,
 and how far down the picture the road is, for the images it was trained on: KITTI-like frames resized
@@ -23,7 +25,8 @@ from PIL import Image
 from three_methods import DEPTH_MODEL, DEVICE
 from transformers import AutoModelForDepthEstimation, DepthProForDepthEstimation, DepthProImageProcessor
 
-NETWORKS = {"A": DEPTH_MODEL, "B": "checkpoints/variant_B", "C": "checkpoints/variant_C", "depthpro": "apple/DepthPro-hf"}
+NETWORKS = {"A": DEPTH_MODEL, "B": "checkpoints/variant_B", "C": "checkpoints/variant_C",
+            "unidepth": "lpiccinelli/unidepth-v2-vits14", "depthpro": "apple/DepthPro-hf"}
 FOCAL = 1000.0  # Pixels. Every image is resized to this focal length before Depth Anything sees it,
 HEIGHT = 518  # then cut to a band of this many rows
 HORIZON_ROW = 239  # with the horizon on this row: the layout of KITTI frames at a height of 518 pixels.
@@ -52,6 +55,19 @@ def load_network(name):
     rows: (first, end) of the image rows that hold the picture, or None for all of them.
     Rows that the network did not see (far above or below the horizon, or outside `rows`) are NaN.
     """
+    if name == "unidepth":
+        from unidepth.models import UniDepthV2  # Imported here: only this network needs the package.
+
+        model = UniDepthV2.from_pretrained(NETWORKS[name]).to(DEVICE).eval()
+        model.resolution_level = 9  # The most pixels the network takes (600 000); its default gives the same for our images.
+
+        def unidepth(image, P, rows=None):  # Like Depth Pro: the whole image as it is; `rows` is not needed.
+            rgb = torch.from_numpy(np.ascontiguousarray(image)).permute(2, 0, 1)  # The network scales the colours itself.
+            camera = torch.tensor(P[:3, :3], dtype=torch.float32)  # The true camera matrix from the calibration.
+            return model.infer(rgb, camera)["depth"][0, 0].cpu().numpy()  # Depth along the optical axis, image size.
+
+        return unidepth
+
     if name == "depthpro":
         processor = DepthProImageProcessor.from_pretrained(NETWORKS[name])
         model = DepthProForDepthEstimation.from_pretrained(NETWORKS[name]).to(DEVICE).eval()

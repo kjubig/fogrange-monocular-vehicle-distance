@@ -8,7 +8,7 @@ All of them start from the same box around a car found by YOLO:
 | | Method | Distance from |
 |---|---|---|
 | **M1** | Geometry | the bottom edge of the box on a flat road, or the box height and a typical car height |
-| **M2** | Depth network | the median of the Depth Anything V2 Metric depth map in the centre of the box |
+| **M2** | Depth network | the median of the Depth Anything V2 Metric depth map in the centre of the box (UniDepth V2 and Depth Pro for comparison) |
 | **M3** | Lidar | the median depth of the lidar points falling into the centre of the box |
 
 The ground truth is the distance to the nearest face of the labelled 3D box. The main part of the project is
@@ -77,9 +77,11 @@ entirely unseen; fresh val frames are planned for the final numbers. AbsRel is t
 - Lidar is the most accurate at every distance. The 3D labels were made with the same lidar, so this is expected.
 - The box height (M1 height) is steady at 8–12%. The road plane (M1 road) is as good up close and twice as bad beyond
   20 m, where one pixel is worth metres and the road is not flat.
-- The depth network, not yet fine-tuned, is at 11–12% everywhere. A second ready-made network, Depth Pro, is at
-  12.6% on the same frames: better up close (7.7%), worse beyond 40 m (17.9%).
-  Run it with `scripts/evaluate.py kitti val 100 depthpro`.
+- The depth network, not yet fine-tuned, is at 11–12% everywhere. UniDepth V2 (Small, the same size), a ready-made
+  network that is given the camera matrix, is at 6.9% on the same frames and 6–8% at every distance: the most
+  accurate method without lidar here. Depth Pro is at 12.6%: better up close (7.7%), worse beyond 40 m (17.9%).
+  Run them with `scripts/evaluate.py kitti val 100 unidepth` (installed separately, see Run) and
+  `scripts/evaluate.py kitti val 100 depthpro`.
 - Vehicles more than 30% outside the image are left out: their nearest face is not in the picture.
 - Speed on a laptop (Apple M-series GPU): M1 19 frames per second, M2 3, M3 18, including YOLO.
 
@@ -110,8 +112,9 @@ KITTI validation frames. M1 height is the geometry method, which needs no traini
 - On real good-weather images (KITTI) fine-tuning does no harm: the three variants are within the spread of the sample.
 - Beyond 40 m YOLO finds 18% of the labelled vehicles in fog, against 54% in good weather. The error is measured
   only on the vehicles it finds.
-- All of this is simulated weather and a small sample (six fog sequences). Whether C helps in real fog is the
-  question for Seeing Through Fog.
+- All of this is simulated weather and a small sample (six fog sequences). In real bad weather (Seeing Through Fog,
+  400 daytime frames) C does not beat the published network: 15.1% against 13.0% in dense fog, about the same in
+  light fog and in snow or rain (report, section 8.4).
 
 SHIFT does not say whether a vehicle is hidden behind another one, and its 2D box surrounds only the visible part.
 We compare that box with the full 3D box drawn into the image and leave out vehicles that are more than 30% hidden.
@@ -124,6 +127,18 @@ uv venv --python 3.13 .venv
 
 ```bash
 uv pip install --python .venv/bin/python -r requirements.txt
+```
+
+UniDepth V2 is needed only for `scripts/evaluate.py ... unidepth`. It is not on PyPI, so it comes from the authors'
+repository at a fixed commit, without its `triton` and `xformers` requirements: predicting depth needs neither.
+Its code and weights are under CC BY-NC 4.0 (non-commercial use only).
+
+```bash
+uv pip install --python .venv/bin/python einops timm wandb
+```
+
+```bash
+uv pip install --python .venv/bin/python --no-deps "unidepth @ git+https://github.com/lpiccinelli-eth/UniDepth@8d8cfe4c7ee15297099983607febf0d4f32eb3d6"
 ```
 
 ```bash
@@ -194,6 +209,44 @@ Depth Anything is not told the camera, so before it sees an image, the image is 
 pixels and cut to 518 rows with the horizon on a fixed row (`prepare` in `scripts/depth_networks.py`). Without this
 the published network doubles every distance on SHIFT, and a network fine-tuned on SHIFT halves them on KITTI.
 
+### Seeing Through Fog
+
+The dataset needs registration, and each of us registers separately. After logging in, save the list of download
+links from the dataset page as `database/stf.json`: the links carry a temporary key, so `database/` is kept out of
+git. The number after `fetch_stf.py` is how many daytime frames to fetch per weather group (good, light fog, dense fog,
+snow or rain), taken from the authors' weather lists; 400 frames take 1.4 GB.
+
+```bash
+.venv/bin/python scripts/fetch_stf.py 100
+```
+
+```bash
+.venv/bin/python scripts/check_stf.py
+```
+
+```bash
+.venv/bin/python scripts/evaluate.py stf test 400 C
+```
+
+```bash
+.venv/bin/python scripts/compare_variants.py stf test
+```
+
+`evaluate.py` runs once for each of A, B and C before the scripts after it. The first one below gives confidence
+intervals for the differences between the variants by resampling whole recordings (also `shift val` and
+`kitti val`); the second measures the network on the labelled boxes instead of the YOLO boxes.
+
+```bash
+.venv/bin/python scripts/bootstrap.py stf test
+```
+
+```bash
+.venv/bin/python scripts/label_boxes.py
+```
+
+The dataset's terms allow research and teaching use only, forbid passing the data on, and ask for blurred people and
+number plates on published pictures.
+
 ### Tests
 
 ```bash
@@ -201,18 +254,20 @@ the published network doubles every distance on SHIFT, and a network fine-tuned 
 ```
 
 The tests need no dataset: they check the formulas of the methods on made-up numbers (for example that a box
-bottom 100 pixels below the horizon gives 16 m) and that every script imports. GitHub runs them, together with the
+bottom 100 pixels below the horizon gives 16 m), the image preparation for the network, the reading of SHIFT depth
+maps and STF labels, the resampling behind the confidence intervals, and that every script imports. GitHub runs them, together with the
 `ruff` style check, after every push (`.github/workflows/check.yml`, about two minutes). Install `pytest` first with
 `uv pip install --python .venv/bin/python pytest`.
 
 ## Course materials
 
-The project description, the implementation plan and the first presentation (in Polish) are in [`docs/`](docs/).
+The project description, the implementation plan, notes on each stage, the first presentation and the report for
+9 December (all in Polish) are in [`docs/`](docs/).
 
 ## Licences
 
 Code: AGPL-3.0 (see `LICENSE`), because Ultralytics YOLO is AGPL-3.0. The datasets are not included.
-The charts in `results/shift/` and `results/kitti/` contain only our numbers.
+The charts in `results/shift/`, `results/kitti/` and `results/stf/` contain only our numbers.
 The pictures in `results/one_frame/` are built from dataset images and keep their terms, for non-commercial use only:
 KITTI (Geiger et al., CC BY-NC-SA 3.0), SHIFT (Sun et al., CC BY-NC-SA 4.0) and the example frames published in the
 [Seeing Through Fog repository](https://github.com/princeton-computational-imaging/SeeingThroughFog) (Bijelic et al.).
