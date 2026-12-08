@@ -19,6 +19,8 @@ results/stf/*
 !results/*/val_variants.png
 !results/stf/test_variants.png
 !results/shift/finetune_*.csv
+# Pictures from Seeing Through Fog show people and number plates: kept locally and on the team Drive only.
+results/one_frame/stf*.png
 
 # Python
 .venv/

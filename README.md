@@ -13,8 +13,8 @@ All of them start from the same box around a car found by YOLO:
 
 The ground truth is the distance to the nearest face of the labelled 3D box. The main part of the project is
 fine-tuning Depth Anything V2 Metric on simulated fog and rain (SHIFT) and testing it on real bad weather (Seeing Through Fog).
-The fine-tuning is done and measured on SHIFT and KITTI (see below); the test on Seeing Through Fog waits for access
-to the dataset.
+The fine-tuning is done and measured on SHIFT and KITTI (see below) and on 400 frames of Seeing Through Fog; the
+results and their limits are in the report [`docs/raport912/Sprawozdanie 2.md`](docs/raport912/Sprawozdanie%202.md) (in Polish).
 
 ## Current state
 
@@ -56,20 +56,23 @@ and for SHIFT the simulator's depth map at the bottom. Near is red, 80 m and bey
 | | Clear | Bad weather |
 |---|---|---|
 | KITTI | ![KITTI](results/one_frame/kitti.png) | – |
-| Seeing Through Fog | ![STF clear](results/one_frame/stf.png) | ![STF snow](results/one_frame/stf_snow.png) |
 | SHIFT | ![SHIFT clear](results/one_frame/shift.png) | ![SHIFT fog](results/one_frame/shift_fog.png) |
+
+The two Seeing Through Fog pictures are not in the repository: they show people and number plates, and the
+dataset's terms do not let us pass its images on. The script still saves them locally.
 
 ## KITTI: error on 100 validation frames
 
-Good weather only. The settings of the methods were chosen on 100 frames of the train list; these 100 frames of the
-val list were used only once, for the numbers below. AbsRel is the mean of |estimate − truth| / truth.
+Good weather only. The settings of the methods were chosen on 100 frames of the train list. These 100 frames of the
+val list also served once to find a problem with the camera (the common image form, see below), so they are not
+entirely unseen; fresh val frames are planned for the final numbers. AbsRel is the mean of |estimate − truth| / truth.
 
 | Distance | Vehicles | Found by YOLO | M1 road | M1 height | M2 network | M3 lidar |
 |---|---|---|---|---|---|---|
 | 0–20 m | 121 | 92% | 10.3% | 11.7% | 10.8% | 3.6% |
-| 20–40 m | 143 | 89% | 21.5% | 8.3% | 12.0% | 3.6% |
-| over 40 m | 80 | 85% | 19.6% | 7.6% | 11.6% | 2.3% |
-| all | 344 | 89% | 17.0% | 9.4% | 11.5% | 3.3% |
+| 20–40 m | 143 | 89% | 21.5% | 8.3% | 11.4% | 3.6% |
+| over 40 m | 80 | 85% | 19.6% | 7.6% | 11.7% | 2.3% |
+| all | 344 | 89% | 17.0% | 9.4% | 11.2% | 3.3% |
 
 - Lidar is the most accurate at every distance. The 3D labels were made with the same lidar, so this is expected.
 - The box height (M1 height) is steady at 8–12%. The road plane (M1 road) is as good up close and twice as bad beyond
@@ -154,7 +157,7 @@ The KITTI table above needs more frames. Only the frames that are needed are rea
 The first script takes about 15 minutes for 200 frames (0.6 GB). The second one checks that every frame can be read
 and that lidar and labels agree, and saves a picture of five random frames to `results/kitti/check.png`. The third one
 runs the three methods on 100 frames of the val list (under a minute), pairs YOLO boxes with labels and prints the
-error of each method for 0–20 m, 20–40 m and over 40 m. The methods are tuned on `train`; `val` is kept for the final
+error of each method for 0–20 m, 20–40 m and over 40 m. The methods are tuned on `train`; `val` is meant for the final
 numbers.
 
 ### SHIFT and fine-tuning

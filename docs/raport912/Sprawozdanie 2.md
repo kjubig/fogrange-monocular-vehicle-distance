@@ -2,8 +2,9 @@
 
 Łukasz Kubik, Paweł Mroczek. Wizja komputerowa, projekt. Termin: 9 grudnia 2026 r.
 
-> **Stan na 7 grudnia 2026 r.** Wszystkie liczby pochodzą z kodu w repozytorium
-> [`fogrange-monocular-vehicle-distance`](https://github.com/kjubig/fogrange-monocular-vehicle-distance).
+> **Stan na 8 grudnia 2026 r.** Liczby pochodzą z kodu w repozytorium
+> [`fogrange-monocular-vehicle-distance`](https://github.com/kjubig/fogrange-monocular-vehicle-distance);
+> polecenia do każdej tabeli są w rozdziale 13.
 > Na slajdzie 10 prezentacji 1 ten termin nazwano „Prezentacja 2”, a w ustaleniach z 3 listopada mowa
 > o sprawozdaniu do 23:59.
 
@@ -12,10 +13,12 @@
 śnieg i deszcz). Sieć głębi douczyliśmy na symulowanej mgle i deszczu. **Na symulatorze douczenie wyraźnie pomaga
 we mgle** (błąd 34% → 16%), a **na prawdziwej mgle nie daje zysku** wobec sieci gotowej (w gęstej mgle 15,1%
 wobec 13,0%). Powód wydaje się prosty: prawdziwa mgła w dzień prawie nie pogarsza gotowej sieci, więc douczenie
-nie ma czego naprawiać. Tyle samo douczenia na dobrej pogodzie z symulatora wyraźnie szkodzi na prawdziwych
-zdjęciach, a dane ze złą pogodą większość tej szkody znoszą. Bez LiDAR-u na prawdziwych drogach najlepiej wypada
-prosta geometria z wysokości ramki, a w gęstej mgle gotowa sieć. Po drodze znaleźliśmy i poprawiliśmy usterkę
-w przygotowaniu obrazów STF, która zawyżała błąd sieci we mgle (rozdział 9); wniosek się przez nią nie zmienił.
+nie ma czego naprawiać. Tyle samo douczenia na dobrej pogodzie z symulatora szkodzi na prawdziwych zdjęciach,
+wyraźnie we mgle, a dane ze złą pogodą większość tej szkody znoszą. Każdy wariant douczyliśmy raz, więc różnice
+między wariantami nie obejmują losowości douczania (rozdział 11). Bez LiDAR-u na prawdziwych drogach najlepiej
+wypada prosta geometria z wysokości ramki (w dobrej pogodzie i lekkiej mgle); w śniegu i gęstej mgle nie różni się
+istotnie od gotowej sieci. Po drodze znaleźliśmy i poprawiliśmy usterkę w przygotowaniu obrazów STF, która zawyżała
+błąd sieci we mgle (rozdział 9); wniosek się przez nią nie zmienił.
 
 ## 1. Cel i pytanie
 
@@ -168,7 +171,8 @@ Mapę głębi z pasa skalujemy z powrotem do rozmiaru zdjęcia. Wiersze, któryc
 albo bardzo nisko w obrazie), zostają puste i nie wchodzą do mediany.
 
 **Czarne brzegi obrazów STF.** Kamera STF ma wąski kąt widzenia w pionie, więc jej obraz po sprowadzeniu do
-ogniskowej 1000 pikseli ma tylko 435 wierszy zamiast 518. Brakujące wiersze (23 u góry i 60 u dołu) uzupełniamy
+ogniskowej 1000 pikseli ma tylko 435 wierszy zamiast 518, a po odcięciu czarnych brzegów (niżej) 402 wiersze.
+Brakujące wiersze (po poprawce 37 u góry i 79 u dołu, czyli 22% wejścia sieci; na KITTI 0–2%) uzupełniamy
 powtórzeniem krawędzi obrazu. Zdjęcia STF są jednak wyprostowane z dystorsji obiektywu, przez co mają czarne,
 łukowate brzegi: wiersze 0–32 i 979–1023 są w każdej klatce częściowo czarne, a skrajne w 80–92%. W pierwszej
 wersji to te czarne wiersze trafiały do uzupełnienia i sieć widziała czarne pasy na około 16% obrazu, czego nie
@@ -245,11 +249,12 @@ Ramki YOLO bez pary (fałszywe wykrycia albo auta bez etykiety) nie wchodzą do 
 
 ### 5.3 Które auta są w tabeli głównej
 
-Auto, które w ponad 30% leży poza obrazem albo jest zasłonięte, nie wchodzi do tabeli głównej. Jego najbliższa
-ściana jest niewidoczna, więc żadna metoda nie może jej zmierzyć. Pozostałe auta są w plikach CSV i w tabelach
-pomocniczych.
+Auto, które w ponad 30% leży poza obrazem, nie wchodzi do tabeli głównej. Jego najbliższa ściana jest
+niewidoczna, więc żadna metoda nie może jej zmierzyć. Pozostałe auta są w plikach CSV i w tabelach pomocniczych.
 
-- **KITTI i STF:** obcięcie podaje etykieta (liczba od 0 do 1).
+- **KITTI i STF:** obcięcie podaje etykieta (liczba od 0 do 1). Auta zasłonięte przez inne zostają w tabeli
+  głównej. Gdyby je odrzucić jak w SHIFT, błąd A na STF zmieniłby się nieznacznie (dobra pogoda 14,2% → 14,0%,
+  gęsta mgła 13,0% → 12,3%).
 - **SHIFT:** etykiety nie podają ani obcięcia, ani zasłonięcia, a ramka 2D obejmuje tylko widoczną część auta.
   Liczymy to sami: rzutujemy pełną ramkę 3D na obraz i porównujemy z ramką 2D z etykiety. Jeśli widoczna ramka jest
   węższa albo niższa od pełnej o ponad 30%, auto nie wchodzi do tabeli głównej (rozdział 9).
@@ -288,7 +293,10 @@ Wpływ pogody i douczenia porównujemy zawsze **w obrębie jednego zbioru**, bo 
   i 3769 „val”, w którym obie części pochodzą z różnych nagrań.
 - Pobieramy tylko potrzebne klatki bezpośrednio z oficjalnych archiwów (41 GB w całości), czytając z nich wybrane
   pliki. Wzięliśmy pierwsze 100 klatek z listy train i pierwsze 100 z listy val.
-- **Ustawienia metod wybieraliśmy wyłącznie na train**, a val użyliśmy do liczb końcowych.
+- **Ustawienia metod wybieraliśmy na train**, a val miał służyć tylko do liczb końcowych. Jedno zastrzeżenie:
+  w etapie 5 na tych samych 100 klatkach val zobaczyliśmy, że sieć douczona na SHIFT zaniża odległości na KITTI,
+  co doprowadziło do wspólnej postaci obrazu (rozdział 4.2). Klatki val nie są więc całkiem „nieoglądane”. Na wynik
+  końcowy planujemy świeże klatki val (rozdział 12).
 - Sprawdzenie danych: wszystkie klatki dają się wczytać, a dla 242 aut mediana różnicy między LiDAR-em a etykietą
   wynosi 0,24 m (99% aut poniżej 1 m).
 - Gotowe kopie KITTI (TensorFlow Datasets, Ultralytics, Kaggle) odrzuciliśmy, bo nie mają LiDAR-u, a kopia
@@ -334,9 +342,13 @@ Wpływ pogody i douczenia porównujemy zawsze **w obrębie jednego zbioru**, bo 
   widoczności: granicę między lekką a gęstą mgłą wyznacza ocena człowieka. Z tych oznaczeń autorzy zrobili listy
   w folderze `splits/` repozytorium, a my z nich korzystamy. W zbiorze jest też 1500 klatek ze sztucznej mgły
   w hali (komora mgłowa), ale mają one tylko ramki 2D, więc nie trafiają do naszych tabel. Obejrzeliśmy po kilka
-  klatek z każdej grupy: we mgle widać prawdziwą mgłę na drodze, a listy nie mają wspólnych klatek.
-- **Wybór klatek.** Bierzemy listy pogody przygotowane przez autorów (folder `splits/` ich repozytorium), tylko
-  w dzień, i z każdej grupy 100 klatek z etykietami, losowanych ze stałym ziarnem:
+  klatek z każdej grupy: we mgle widać prawdziwą mgłę na drodze. Listy autorów nie są jednak całkiem rozłączne:
+  lista `rain` nie dzieli się na dzień i noc i ma klatki wspólne z innymi listami. W naszej próbce 4 klatki grupy
+  „śnieg lub deszcz” są też na listach nocnych (2 na `snow_night`, 2 na `test_clear_night`), a 1 klatka dobrej
+  pogody jest też na liście `rain`. To 5 z 400 klatek; w teście końcowym je wymienimy.
+- **Wybór klatek.** Bierzemy listy pogody przygotowane przez autorów (folder `splits/` ich repozytorium), dzienne
+  (poza listą `rain`, która nie ma podziału na dzień i noc), i z każdej grupy 100 klatek z etykietami, losowanych ze
+  stałym ziarnem:
 
 | Grupa | Listy autorów | Klatek na liście | Nagrań na liście | Wzięliśmy klatek |
 | --- | --- | --- | --- | --- |
@@ -346,8 +358,9 @@ Wpływ pogody i douczenia porównujemy zawsze **w obrębie jednego zbioru**, bo 
 | śnieg lub deszcz | `snow_day`, `rain` | 2293 + 282 | 379 + 59 | 100 |
 
 Śnieg i deszcz łączymy w jedną grupę, tak jak autorzy zbioru. 400 klatek pochodzi ze 180 różnych nagrań.
-Wszystkie klatki gęstej mgły pochodzą z dwóch dni (8 i 29 października 2018 r., 17 nagrań), więc ta grupa opisuje
-raczej dwa konkretne dni z mgłą niż gęstą mgłę w ogóle.
+Wszystkie klatki gęstej mgły pochodzą z dwóch dni (8 i 29 października 2018 r., 18 nagrań, w 17 z nich są auta
+w tabeli głównej, a 3 nagrania dają 68% aut), więc ta grupa opisuje raczej dwa konkretne dni z mgłą niż gęstą mgłę
+w ogóle.
 
 - **Etykiety** mają kolumny KITTI (klasa, obcięcie, zasłonięcie, ramka 2D, wymiary, położenie, obrót) i kilka
   dodatkowych. Pojazdy to klasy `PassengerCar`, `LargeVehicle` i `Vehicle`. Część pojazdów ma tylko ramkę 2D
@@ -436,7 +449,7 @@ ze wspólną postacią obrazu.
 - **Depth Pro** jest lepszy blisko, ale coraz bardziej zaniża dalej. Nasza sieć nie odstaje więc od innej
   nowoczesnej sieci. Depth Anything V2 Metric uczono na symulowanej kopii KITTI, a Depth Pro nie widział podobnych
   scen, więc porównanie nie jest w pełni równe.
-- Na części train (417 aut) wyniki były podobne: 14,7%, 8,8%, 11,6% i 3,7%.
+- Na części train (417 aut) wyniki były podobne: 14,7%, 8,8%, 11,5% i 3,7%.
 
 ### 8.2 SHIFT: pogoda × odległość, warianty A, B, C
 
@@ -478,16 +491,17 @@ Wszystkie odległości razem:
   drogach (KITTI) M1 droga ma 17%, więc tej przewagi nie należy przenosić na rzeczywistość.
 
 **Na ile pewne są różnice.** Auta z jednej sekwencji są do siebie podobne, więc różnice sprawdziliśmy, losując
-ze zwracaniem całe sekwencje (2000 losowań, przedział obejmuje 95% wyników):
+ze zwracaniem całe sekwencje (2000 losowań, przedział obejmuje 95% wyników; `scripts/bootstrap.py shift val`
+i `scripts/bootstrap.py kitti val`, gdzie losujemy pojedyncze klatki):
 
 | Porównanie (0–80 m) | Różnica AbsRel | Przedział 95% | Wniosek |
 | --- | --- | --- | --- |
-| SHIFT mgła, C − B | −11,9 p.p. | od −18,8 do −5,9 | C lepszy |
-| SHIFT mgła, C − A | −18,2 p.p. | od −33,3 do −8,4 | C lepszy |
-| SHIFT deszcz, C − B | −0,3 p.p. | od −1,3 do +0,4 | bez różnicy |
-| SHIFT dobra pogoda, C − B | +0,3 p.p. | od −1,9 do +2,1 | bez różnicy |
-| KITTI, C − A | +0,7 p.p. | od −0,9 do +2,2 | bez różnicy |
-| KITTI, B − A | +1,4 p.p. | od −0,1 do +2,8 | bez wyraźnej różnicy |
+| SHIFT mgła, C − B | −11,8 p.p. | od −18,8 do −6,1 | C lepszy |
+| SHIFT mgła, C − A | −18,1 p.p. | od −33,3 do −8,4 | C lepszy |
+| SHIFT deszcz, C − B | −0,2 p.p. | od −1,3 do +0,4 | bez różnicy |
+| SHIFT dobra pogoda, C − B | +0,3 p.p. | od −1,8 do +2,2 | bez różnicy |
+| KITTI, C − A | +0,7 p.p. | od −1,0 do +2,2 | bez różnicy |
+| KITTI, B − A | +1,3 p.p. | od −0,1 do +2,8 | bez wyraźnej różnicy |
 
 ### 8.3 KITTI: czy douczenie zepsuło dobrą pogodę?
 
@@ -560,11 +574,15 @@ Co widać:
   wspólny mnożnik nic nie daje (mnożnik 1,01). To nie jest więc zła skala, tylko błąd zależny od odległości.
   Przypuszczamy, że wspólna postać obrazu nie usuwa w pełni różnicy między kamerą STF (ogniskowa 2356 pikseli,
   wąski kąt w pionie) a kamerą, na której uczono sieć. Tego nie sprawdzaliśmy.
-- **M1 wysokość jest najlepszą metodą bez LiDAR-u** w dobrej pogodzie, w lekkiej mgle i w śniegu (11–13%).
-  W gęstej mgle wygrywa sieć (13,0% wobec 16,1%), bo M1 wysokość psuje się blisko (19,8%). Możliwe, że winne są
-  mniej dokładne ramki YOLO przy zamazanych krawędziach aut, ale tego nie sprawdzaliśmy.
-- **M1 droga** jest dobra do 20 m (9–11%), a dalej dwa razy gorsza niż na KITTI (25–31%). Drogi w STF nie są
-  idealnie płaskie i prawdopodobnie dlatego horyzont nie leży stale w tym samym wierszu.
+- **M1 wysokość jest najlepszą metodą bez LiDAR-u w dobrej pogodzie i w lekkiej mgle:** A − M1 wysokość to
+  +2,8 punktu (przedział od +1,6 do +4,0) i +4,7 (od +1,2 do +8,4), losując nagrania jak niżej. W śniegu
+  (+2,7, od −0,7 do +5,5) i w gęstej mgle (−3,2, od −6,6 do +1,5) różnica nie jest istotna. W gęstej mgle M1
+  wysokość psuje się blisko (19,8%); możliwe, że winne są mniej dokładne ramki YOLO przy zamazanych krawędziach aut,
+  ale tego nie sprawdzaliśmy.
+- **M1 droga** jest dobra do 20 m (9–11%), a dalej dwa razy gorsza niż na KITTI (25–31%) i stale zaniża
+  (−18 do −21% powyżej 40 m). Dół oznaczonych aut leży średnio na wysokości 1,26 + 0,0046 · z metra pod kamerą
+  zamiast stałych 1,24 m, czyli horyzont jest średnio około 11 pikseli niżej niż w kalibracji (kąt około 0,26°).
+  Taki stały spadek drogi albo pochylenie kamery daje właśnie około −18% przy 60 m.
 - **M3 LiDAR** ma 1–8% błędu i we mgle się nie pogarsza. Te liczby są jednak zawyżone przez sposób oznaczania:
   ramkę 3D dostało tylko auto, które LiDAR widział. Mgła ujawnia się gdzie indziej: powyżej 40 m LiDAR daje wynik
   tylko dla 47–62% wykrytych aut, najmniej w gęstej mgle. W dodatku 34–43% pojazdów ma tylko ramkę 2D i nie ma ich
@@ -600,23 +618,26 @@ w tabeli 1.
 *Rysunek 4. Błąd odległości do aut (0–80 m) na STF dla trzech wariantów sieci, geometrii M1 wysokość i LiDAR-u M3.*
 
 **Na ile pewne są różnice.** Tak samo jak dla SHIFT: losujemy ze zwracaniem całe nagrania (nagranie to klatki
-o tej samej dacie i godzinie startu), 2000 losowań, przedział obejmuje 95% wyników. Wszystkie odległości razem.
+o tej samej dacie i godzinie startu), 2000 losowań, przedział obejmuje 95% wyników. Wszystkie odległości razem
+(`scripts/bootstrap.py stf test`).
 
 | Pogoda (nagrań) | C − A | C − B | B − A |
 | --- | --- | --- | --- |
-| dobra (45) | −0,9 p.p. (od −2,2 do +0,2) | **−2,4** (od −3,2 do −1,6) | +1,4 (od 0,0 do +2,8) |
-| lekka mgła (36) | −0,3 (od −3,1 do +3,3) | **−4,8** (od −6,3 do −3,1) | **+4,5** (od +1,1 do +8,8) |
-| gęsta mgła (17) | **+2,2** (od +1,2 do +4,5) | **−4,9** (od −6,4 do −3,7) | **+7,0** (od +5,2 do +10,2) |
-| śnieg lub deszcz (74) | +0,1 (od −2,1 do +2,2) | **−2,1** (od −3,3 do −0,9) | +2,2 (od −0,4 do +5,3) |
+| dobra (45) | −0,9 p.p. (od −2,2 do +0,2) | **−2,4** (od −3,2 do −1,6) | +1,4 (od −0,1 do +2,8) |
+| lekka mgła (36) | −0,3 (od −2,9 do +3,7) | **−4,8** (od −6,2 do −3,2) | **+4,5** (od +1,2 do +8,8) |
+| gęsta mgła (17) | **+2,2** (od +1,2 do +4,3) | **−4,9** (od −6,3 do −3,6) | **+7,0** (od +5,1 do +10,1) |
+| śnieg lub deszcz (74) | +0,1 (od −2,0 do +2,3) | **−2,1** (od −3,3 do −1,0) | +2,2 (od −0,5 do +5,1) |
 
 Pogrubione: przedział nie obejmuje zera. Minus oznacza, że pierwszy wariant myli się mniej.
 
 - **C nie jest lepszy od gotowej sieci w żadnej pogodzie.** W dobrej pogodzie, lekkiej mgle i śniegu różnica
   mieści się w rozrzucie, a w gęstej mgle C jest o 2,2 punktu *gorszy* (na 17 nagraniach).
-- **B, czyli douczenie na dobrej pogodzie z symulatora, szkodzi na prawdziwych zdjęciach,** tym bardziej, im gorsza
-  pogoda: od +1,4 punktu w dobrej pogodzie do +7 w gęstej mgle.
+- **B, czyli douczenie na dobrej pogodzie z symulatora, szkodzi na prawdziwych zdjęciach we mgle:** +4,5 punktu
+  w lekkiej i +7 w gęstej mgle. W dobrej pogodzie (+1,4) i w śniegu (+2,2) przedział sięga zera.
 - **C znosi większą część tej szkody:** jest lepszy od B w każdej pogodzie, o 2–5 punktów, najbardziej we mgle.
   Na SHIFT we mgle C był lepszy od B o 12 punktów. Ta część wyniku przenosi się więc na prawdziwą mgłę.
+  Zastrzeżenie: B i C douczyliśmy po jednym razie, a przedziały obejmują tylko losowość próby, nie douczania.
+  Czy różnica 2–5 punktów przetrwa douczanie z innym ziarnem, jeszcze nie wiemy (rozdział 12).
 - **Co właściwie zmienia douczenie.** Gotowa sieć zaniża dalekie auta (błąd ze znakiem od −12 do −16% powyżej 40 m),
   a zawyża bliskie. Douczone sieci przesuwają wszystkie odległości w górę (mnożnik wyrównujący: A 1,01, C 0,95,
   B 0,89). Dlatego C pomaga daleko (w trzech grupach pogody o 3–7 punktów), a szkodzi w przedziale 20–40 m (o 2–9
@@ -635,13 +656,15 @@ Pogrubione: przedział nie obejmuje zera. Minus oznacza, że pierwszy wariant my
   nad danymi z dobrej pogody (C wobec B) jest prawdziwa także na STF. Nie wystarcza jednak, żeby pokonać sieć gotową.
 
 Najważniejsza przyczyna wydaje się prosta: **prawdziwa mgła w dzień z nagrań STF prawie nie pogarsza gotowej
-sieci** (13–16% błędu wobec 14% w dobrej pogodzie), więc douczenie nie ma czego naprawiać. Główny błąd sieci na
-STF zależy od odległości i jest taki sam w każdej pogodzie. Inne możliwe przyczyny, niesprawdzone: mgła w CARLA to
+sieci** (13–16% błędu wobec 14% w dobrej pogodzie), więc douczenie nie ma czego naprawiać. Mgła STF w dzień
+jest dla obrazu dużo słabsza niż mgła w SHIFT: kontrast obrazu spada o 32% (w SHIFT o 54%). Do tego liczymy tylko
+auta z ramką 3D, czyli te, które widział LiDAR, a więc raczej bliższe i lepiej widoczne. Wniosek dotyczy więc
+takiej mgły i takich aut. Główny błąd sieci na STF zależy od odległości i jest taki sam w każdej pogodzie. Inne możliwe przyczyny, niesprawdzone: mgła w CARLA to
 prosty filtr, który wygląda inaczej niż prawdziwa mgła, a 600 klatek z symulatora wystarcza, żeby sieć przesunęła
 się w stronę symulatora.
 
-Bez LiDAR-u na prawdziwych drogach najlepiej wypadają: geometria z wysokości ramki (M1 wysokość, 11–13%)
-w dobrej pogodzie, lekkiej mgle i śniegu, oraz gotowa sieć w gęstej mgle (13%).
+Bez LiDAR-u na prawdziwych drogach najlepiej wypada geometria z wysokości ramki (M1 wysokość, 11–12%) w dobrej
+pogodzie i lekkiej mgle. W śniegu i w gęstej mgle M1 wysokość i gotowa sieć nie różnią się istotnie.
 
 ### 8.6 Sprawdzenie, czy wynik nie jest skutkiem błędu
 
@@ -651,8 +674,9 @@ stronie.
 1. **Czy douczone sieci to właściwe pliki.** Przeliczyliśmy walidację SHIFT siecią z plików B i C, które posłużyły
    do testu na STF. Wyniki zgadzają się z rozdziałem 8.2 z dokładnością do 0,1 punktu (mgła: A 33,7%, B 27,4%,
    C 15,5%). Pliki nie są zamienione ani nieaktualne.
-2. **Czy grupy pogody są dobre.** Pogodę oznaczali ludzie (rozdział 6.3), listy nie mają wspólnych klatek,
-   a na obejrzanych klatkach mgła i śnieg są widoczne. Klatki z komory mgłowej nie wchodzą do tabel.
+2. **Czy grupy pogody są dobre.** Pogodę oznaczali ludzie (rozdział 6.3), a na obejrzanych klatkach mgła i śnieg
+   są widoczne. 5 z 400 klatek jest też na innej liście pogody albo na liście nocnej (rozdział 6.3); wszystkie
+   z grupy „śnieg lub deszcz” albo dobrej, więc nie dotyczą mgły. Klatki z komory mgłowej nie wchodzą do tabel.
 3. **Czy to wina detektora.** Błąd odległości liczymy tylko dla aut, które YOLO znalazł, więc pominięte auta go
    nie podnoszą. YOLO pomija głównie auta mocno zasłonięte (ponad 40%): to 74–94% pominiętych aut w każdej pogodzie,
    także w dobrej. Dodatkowo policzyliśmy sieć na **ramkach z etykiet** zamiast ramek YOLO:
@@ -664,7 +688,8 @@ stronie.
 | gęsta mgła | 13,0% (149) | 13,4% | 32,0% (19) | 15,5% (168) | 15,9% |
 | śnieg lub deszcz | 15,6% (201) | 16,1% | 28,9% (59) | 19,0% (260) | 17,6% |
 
-   Ramki YOLO dają sieci tak samo dobre miejsce do pomiaru jak ramki z etykiet. Auta, których YOLO nie znalazł,
+   Tabela pochodzi z `scripts/label_boxes.py`. Ramki YOLO dają sieci tak samo dobre miejsce do pomiaru jak ramki
+   z etykiet. Auta, których YOLO nie znalazł,
    są trudne także dla sieci z idealną ramką (29–44% błędu). Na wszystkich autach razem C wypada nieco lepiej
    od A w trzech grupach pogody (o 1–2 punkty), a w gęstej mgle tak samo, więc i bez YOLO douczenie nie daje
    wyraźnego zysku. Poza tym A, B i C zawsze dostają te same ramki, więc detektor nie może tłumaczyć różnic
@@ -686,8 +711,10 @@ stronie.
 | Pojazdy bez ramki 3D w STF | 34–43% pojazdów ma tylko ramkę 2D (wysokość −1) | nie wchodzą do tabel, liczymy je osobno (rozdział 6.3) |
 | Czarne brzegi obrazów STF w uzupełnieniu do 518 wierszy | sieć widziała czarne pasy na 16% obrazu; błąd A w gęstej mgle 16,2%, a do 20 m 23,8% | do sieci idą tylko wiersze 33–978 (rozdział 4.2); błąd A w gęstej mgle 13,0%, do 20 m 16,7% |
 
-Usterkę z czarnymi brzegami znaleźliśmy, szukając przyczyny słabego wyniku wariantu C (rozdział 8.6). Pierwsza
-wersja tabel STF miała ją w sobie. Zmiana błędu M2 (0–80 m) po poprawce:
+Usterkę z czarnymi brzegami znaleźliśmy, szukając przyczyny słabego wyniku wariantu C (rozdział 8.6), czyli na
+klatkach testowych STF. To poprawka błędu technicznego (czarne piksele na wejściu sieci), a nie dobór ustawień pod
+wynik, ale test posłużył tu do decyzji i to odnotowujemy. Dalsze decyzje o przygotowaniu obrazu podejmujemy na
+klatkach STF spoza testu (rozdział 12). Pierwsza wersja tabel STF miała usterkę w sobie. Zmiana błędu M2 (0–80 m) po poprawce:
 
 | Pogoda | A przed | A po | B przed | B po | C przed | C po |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -706,8 +733,9 @@ każdej liczbie podajemy liczbę aut i sprawdzamy rozrzut.
 
 ## 10. Odstępstwa od planu
 
-- **Depth Pro zamiast UniDepth V2** jako druga sieć. UniDepth nie ma pakietu w PyPI, a instalację z repozytorium
-  autorów zablokowały ustawienia uprawnień narzędzia, którym pracowaliśmy. Depth Pro plan wymieniał jako opcję.
+- **Depth Pro zamiast UniDepth V2** jako druga sieć. UniDepth nie ma pakietu w PyPI i wymaga instalacji
+  z repozytorium autorów; na tym etapie jej nie przeprowadziliśmy. Depth Pro plan wymieniał jako opcję. Policzyliśmy
+  go na KITTI; na STF jeszcze nie (rozdział 12).
 - **Wspólna postać obrazu** zamiast samego wyrównania skali po fakcie: błąd zależał od odległości, więc jeden
   mnożnik go nie usuwał.
 - **Własna krótka pętla douczania** na wersji sieci z biblioteki `transformers` zamiast kodu `metric_depth` autorów.
@@ -732,23 +760,51 @@ każdej liczbie podajemy liczbę aut i sprawdzamy rozrzut.
   rodzajami pogody.
 - Każdy zbiór ma inną kamerę, a sieć nie zna kamery. Wyników M2 nie porównujemy więc między zbiorami, tylko
   w obrębie jednego zbioru.
-- Jeden przebieg douczania na wariant, jedno ziarno losowe, bez strojenia ustawień.
+- Jeden przebieg douczania na wariant, jedno ziarno losowe, bez strojenia ustawień. Przedziały w rozdziałach 8.2
+  i 8.4 obejmują losowość próby, ale nie losowość douczania.
+- Część decyzji zapadła na danych, które miały służyć tylko do oceny: KITTI val (etap 5) i test STF (usterka
+  czarnych brzegów, rozdział 9).
 - Używamy małej wersji sieci (24,8 mln parametrów).
 - W KITTI LiDAR posłużył do zrobienia etykiet, więc M3 jest w dobrej pogodzie uprzywilejowany.
 
-## 12. Co dalej
+## 12. Dalsze plany
 
-1. **Wariant D: douczenie na prawdziwej złej pogodzie (propozycja do 5.01, do uzgodnienia z prowadzącą).**
-   Douczenie na części nagrań STF, z LiDAR-em jako wzorcem głębi (tylko piksele, w które trafił punkt, po
-   odfiltrowaniu odbić od mgły). STF trzeba wtedy podzielić **po nagraniach** na uczenie, walidację i test, a A, B
-   i C policzyć jeszcze raz na nowym teście. Wariant kontrolny jak przy B i C: tyle samo douczenia na STF w dobrej
-   pogodzie. Ustawienia dobieramy na wydzielonych nagraniach STF, nie na sztucznej mgle. Ograniczenie: gęsta mgła
-   w dzień to tylko 29 nagrań.
-2. Więcej klatek gęstej mgły w obecnym teście, żeby zawęzić przedział dla C − A.
-3. Sprawdzenie, skąd bierze się błąd M2 zależny od odległości na STF (rozdział 8.4): blisko zawyża, daleko
-   zaniża, w każdej pogodzie. To dziś największe źródło błędu sieci na prawdziwych zdjęciach.
-4. Na prezentację końcową (13.01): tabele końcowe, film z odległościami nad autami, README.
-5. Przed publikacją rysunków z STF: zamazanie ludzi i tablic rejestracyjnych.
+**Co oddajemy teraz.** Wszystko, co plan przewidywał na 9.12, jest zrobione (tabela w rozdziale 1). Ponad plan
+mamy już główną część etapu na 5.01: douczone warianty B i C, porównane z A na SHIFT, KITTI i STF (rozdziały 7
+i 8). Na oddanie projektu (13.01) plan z prezentacji 1 przewiduje:
+
+1. Tabele końcowe: pogoda × odległość dla M1, M2 (A, B, C i druga sieć) i M3, z liczbą aut, nagrań i przedziałami.
+2. Skuteczność wykrywania i fałszywe wykrycia w podziale na pogodę. Pojazdy STF z samą ramką 2D liczymy jako
+   „do pominięcia”, nie jako fałszywe wykrycia.
+3. Film z odległościami nad autami (sekwencja SHIFT we mgle i nagranie KITTI; klatki STF tylko po zamazaniu ludzi
+   i tablic rejestracyjnych).
+4. README z wynikami i poleceniami do każdej tabeli.
+
+**Co poprawimy przed tabelami końcowymi** (wnioski z tego etapu):
+
+1. **Powtórzenia douczania.** B i C po dwa dodatkowe przebiegi z innym ziarnem losowości. Podamy średnią i rozrzut,
+   żeby było wiadomo, czy różnice C − B i C − A przetrwają inne douczenie.
+2. **Większy i czystszy test STF.** Wymiana 5 klatek z list nocnych albo z dwiema pogodami (rozdział 6.3) i więcej
+   klatek, przede wszystkim wszystkie dzienne klatki mgły z etykietami (633 lekkiej i 572 gęstej). Obecne 400 klatek
+   zostaną w środku i podamy je też osobno.
+3. **Świeże klatki KITTI val** (np. 101–500), których nie użyliśmy w etapie 5.
+4. **Druga sieć na STF:** Depth Pro na tym samym teście; jedna próba z UniDepth V2 na Colabie.
+5. **Część STF do decyzji („dev”):** klatki z list `train_clear_day` i `val_clear_day` oraz nagrania złej pogody spoza
+   testu. Na nich, a nie na teście, sprawdzimy przyczynę błędu zależnego od odległości (wysokość kamery STF 1,24 m
+   wobec 1,65 m w KITTI; uzupełnianie brzegów obrazu odbiciem zamiast powtórzenia krawędzi).
+6. **Powtarzalność:** przypięte wersje bibliotek, zapis ramek YOLO do pliku (wszystkie warianty i komputery liczą na
+   tych samych ramkach), instrukcja uruchomienia na Colabie z danymi na Dysku Google.
+
+**Co jeszcze rozważamy** (zależnie od czasu i po uzgodnieniu z prowadzącą):
+
+1. **Wariant D: douczenie na prawdziwej złej pogodzie** z STF, z LiDAR-em jako wzorcem głębi (tylko piksele,
+   w które trafił punkt, po odfiltrowaniu odbić od mgły). Problem: po odłożeniu nagrań testowych zostaje tylko
+   35 klatek gęstej mgły (8 nagrań) i 104 lekkiej. Dlatego rozważamy wersję z kontrolą jak przy B i C: D-dobra
+   (douczenie na 600 klatkach `train_clear_day`, czyli samo poznanie kamery STF) i D-zła (600 klatek śniegu i deszczu
+   z nagrań spoza testu). Gęsta mgła byłaby dla D warunkiem, którego nie było w uczeniu. Najprostsza wersja bez
+   douczania (D0): poprawka odległości log d = a + b · log d̂ dobrana na `train_clear_day`, która pokaże, ile błędu
+   to stała cecha kamery.
+2. Rozszerzenia z opisu projektu: połączenie M1 i M2 oraz KITTI ze sztuczną mgłą.
 
 ## 13. Jak odtworzyć wyniki
 
@@ -794,6 +850,16 @@ STF (najpierw zapisać listę linków ze strony zbioru do `database/stf.json`):
 
 ```bash
 .venv/bin/python scripts/compare_variants.py stf test
+```
+
+Przedziały z losowania nagrań (rozdziały 8.2 i 8.4) i sieć na ramkach z etykiet (rozdział 8.6):
+
+```bash
+.venv/bin/python scripts/bootstrap.py stf test
+```
+
+```bash
+.venv/bin/python scripts/label_boxes.py
 ```
 
 Testy bez danych (wzory metod, przygotowanie obrazu, reguła zasłoniętych aut, wczytywanie etykiet STF) uruchamia GitHub po każdej zmianie
