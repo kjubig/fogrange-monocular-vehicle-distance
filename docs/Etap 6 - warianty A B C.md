@@ -3,6 +3,8 @@
 Stan na 16 listopada 2026. Gałąź `variants-abc`. Krok 6 z [planu implementacji](Plan%20implementacji.md), bez części
 na STF, która czeka na dostęp do zbioru.
 
+*Aktualizacja (8 grudnia): część na STF jest zrobiona, wyniki są w [sprawozdaniu 2](raport912/Sprawozdanie%202.md), rozdział 8.4.*
+
 ## Cel
 
 Dostroić sieć głębi na większym wycinku SHIFT w dwóch wersjach (B: dobra pogoda, C: mgła i deszcz) i porównać je
@@ -205,4 +207,5 @@ widoczności. To pokazuje, jak bardzo wynik na kilku sekwencjach zależy od tego
 ## Co dalej
 
 Krok 4 i reszta kroku 6: po akceptacji rejestracji STF loader, tabele dobra kontra zła pogoda dla M1, M2 (A, B, C)
-i M3. Wagi B i C leżą w `checkpoints/` (poza gitem) i są gotowe do tej oceny.
+i M3. Wagi B i C leżą w `checkpoints/` (poza gitem) i są gotowe do tej oceny. *Aktualizacja (8 grudnia):
+zrobione, sprawozdanie 2, rozdziały 6.3 i 8.4.*

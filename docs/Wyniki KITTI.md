@@ -4,6 +4,10 @@ Stan na 14 listopada 2026. To pierwszy wynik liczbowy projektu: jak bardzo każd
 zanim cokolwiek dostroimy. Liczby powtarza polecenie `.venv/bin/python scripts/evaluate.py kitti val 100`.
 To podsumowanie etapów 1 i 2 z planu (gałąź `kitti-eval`).
 
+*Aktualizacja (8 grudnia): od etapu 5 obraz trafia do sieci we wspólnej postaci, więc to polecenie daje dziś dla M2
+11,2% zamiast 11,5% (w przedziałach 20–40 m i ponad 40 m: 11,4% i 11,7%). Aktualne tabele, także z UniDepth V2
+i Depth Pro, są w [sprawozdaniu 2](raport912/Sprawozdanie%202.md), rozdział 8.1.*
+
 ## Dane i zasady
 
 - 200 klatek z KITTI 3D Object: 100 z listy treningowej i 100 z walidacyjnej (popularny podział 3712/3769, w którym

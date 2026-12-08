@@ -45,16 +45,18 @@ AbsRel, w nawiasie błąd ze znakiem (plus oznacza „za daleko”).
 - Obie sieci są na podobnym poziomie, około 12%. Depth Pro jest lepszy blisko, a nasza sieć daleko.
 - Depth Pro **zaniża** odległości i tym mocniej, im dalej (−16% powyżej 40 m). Nasza sieć lekko **zawyża**.
 - Porównanie nie jest w pełni równe. Depth Anything V2 Metric Outdoor uczono na Virtual KITTI 2, czyli na symulowanej
-  kopii scen KITTI. Depth Pro nigdy nie widział niczego podobnego do KITTI.
+  kopii scen KITTI. *Sprostowanie (8 grudnia): Depth Pro też uczono m.in. na Virtual KITTI 2 (tabela 15 jego
+  artykułu). Wcześniej pisaliśmy tu, że nie widział niczego podobnego do KITTI.*
 - Depth Pro jest około siedem razy wolniejszy (2 s na klatkę na laptopie).
-- Nasz punkt wyjścia do dostrajania nie odstaje więc od innej nowoczesnej sieci.
+- Nasz punkt wyjścia do dostrajania nie odstaje więc od Depth Pro. *Aktualizacja (8 grudnia): UniDepth V2 (Small)
+  ma na tych samych klatkach 6,9%, wyraźnie mniej niż nasza sieć (sprawozdanie 2, rozdział 8.1).*
 
 ## Odstępstwa od planu
 
 - **Depth Pro zamiast UniDepth V2.** Plan zakładał UniDepth V2 jako model odniesienia. Nie ma go w PyPI, a instalację
-  z repozytorium autorów zablokowały ustawienia uprawnień narzędzia, którym pracujemy. Użyliśmy Depth Pro, który plan
-  wymieniał jako model opcjonalny i który jest w bibliotece `transformers`. UniDepth V2 można dołożyć później,
-  na przykład na Colabie: wystarczy dopisać go do `depth_networks.py`.
+  z repozytorium autorów na tym etapie odłożyliśmy. Użyliśmy Depth Pro, który plan wymieniał jako model opcjonalny
+  i który jest w bibliotece `transformers`. *Aktualizacja (8 grudnia): UniDepth V2 jest już w `depth_networks.py`
+  jako sieć `unidepth` i działa też na laptopie, bez kart NVIDIA (instalacja w README).*
 - **Depth Pro dostaje prawdziwą ogniskową.** Ta sieć potrafi sama zgadywać ogniskową kamery. Podajemy jej wartość
   z kalibracji, żeby pełniła tę samą rolę co UniDepth: sieć, która zna parametry kamery.
 - KITTI ma bardzo szerokie zdjęcia (1242×375), a Depth Pro ściska każdy obraz do kwadratu 1536×1536. Tak działa
