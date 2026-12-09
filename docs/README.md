@@ -21,6 +21,9 @@ w trudnych warunkach pogodowych”. Kod i pierwsze wyniki opisuje [główne READ
     i Depth Pro, oraz dalsze plany.
 - [Weryfikacja po sprawozdaniu 2](Weryfikacja%20po%20sprawozdaniu%202.md): czy kod, dane i metody działają tak,
   jak opisujemy, oraz lista poprawek kodu, błędów faktów i pytań do zespołu.
+  Materiały źródłowe w `raport912/`:
+  - [lista zmian merytorycznych w sprawozdaniu](raport912/Zmiany%20merytoryczne%20w%20sprawozdaniu%202.md);
+  - [pierwotna wersja weryfikacji](raport912/Weryfikacja%20implementacji%20-%20wersja%20pierwotna.md).
 - [Plan implementacji v2](Plan%20implementacji%20v2.md): propozycja planu do 5.01 i 13.01 po obu weryfikacjach.
   Co robimy, w jakiej kolejności i co odpuszczamy. Do połączenia z planem implementacji.
 - [Prezentacja 1](PREZENTACJA%201/): [slajdy (PDF)](PREZENTACJA%201/Prezentacja%20WK%201.pdf)

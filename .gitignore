@@ -28,3 +28,6 @@ __pycache__/
 
 # OS
 .DS_Store
+
+# Files the desktop app saves into the repository
+Claude outputs/
